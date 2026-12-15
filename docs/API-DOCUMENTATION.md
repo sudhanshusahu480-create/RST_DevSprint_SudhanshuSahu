@@ -28,6 +28,38 @@ A user has exactly these response fields. Example values illustrate the wire for
 }
 ```
 
+### Login request and response
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "student@examsphere.test",
+  "password": "<local-demo-password>"
+}
+```
+
+Successful login returns HTTP 200. The token below is a placeholder;
+never copy a real token into documentation or a checked-in file.
+
+```json
+{
+  "accessToken": "<issued-jwt>",
+  "expiresAtUtc": "2026-12-15T10:15:00Z",
+  "user": {
+    "id": 42,
+    "email": "student@examsphere.test",
+    "displayName": "Demo Student",
+    "role": "Student",
+    "isActive": true,
+    "createdAtUtc": "2026-12-15T09:00:00Z"
+  }
+}
+```
+
 Profile fields are required. Use a nonblank displayName up to 150 characters, an email address up to 254 characters, and a role name. Initial passwords must be 15–128 characters. Passwords are write-only. Status changes use a separate endpoint. The directory accepts search (name or email substring up to 150 characters), role, isActive (true or false), page (1–1,000,000, default 1), pageSize (1–100, default 10). Results use ascending ID order.
 
 ## Errors
@@ -41,6 +73,17 @@ Profile fields are required. Use a nonblank displayName up to 150 characters, an
 ## Postman
 
 Import both JSON files in `postman/`. Select the local environment. Set apiUrl, email, password, newEmail and initialPassword locally. Use a disposable test account for newEmail. Login stores token in the active environment. Create stores userId for the read, edit and status requests. Keep environment values private and clear them after testing. Run state-changing examples against an isolated test instance. Swagger UI is at `/swagger` during Development. Enter only the access token in Authorize.
+
+The Phase 7-8 folder is stateful and runs in sequence. Set `studentEmail`
+and `studentPassword` to a secondary demo student (for example
+`student10@examsphere.test`) so the primary student's fresh attempts
+remain available for a demonstration. It lists exams, exercises the
+upcoming-window rejection, starts an available exam, saves an answer,
+submits and verifies a post-finalization answer rejection. The
+management-results folder expects `managementEmail` and
+`managementPassword` for an Administrator or authorized Examiner.
+These requests change local demonstration records; use only the local
+development database.
 
 ## Phase 5 subject and question bank
 
@@ -107,6 +150,103 @@ Management result routes require Administrator or Examiner authorization. Examin
 | POST /api/results/{id}/publish | Publishes one authorized result |
 
 Answer mutations reject cross-student access, unassigned or unpublished examinations, invalid questions/options, completed attempts and mutations at or after the attempt deadline. Repeated submission is idempotent. Unpublished results are never included in student responses.
+
+### Student attempt request and response examples
+
+Start an assigned examination only after its scheduled start and before
+its scheduled end. A successful start returns HTTP 200 and creates or
+resumes the student's attempt:
+
+```http
+POST /api/student/exams/101/start
+Authorization: Bearer <access_token>
+```
+
+```json
+{
+  "id": 501,
+  "title": "Cybersecurity Assessment",
+  "status": "In Progress",
+  "deadlineAtUtc": "2026-12-15T10:30:00Z",
+  "serverTimeUtc": "2026-12-15T10:00:00Z",
+  "questions": [
+    {
+      "id": 301,
+      "prompt": "Which property keeps information available to authorized users?",
+      "marks": 3.0,
+      "options": [
+        { "id": 901, "text": "Availability" },
+        { "id": 902, "text": "Integrity" },
+        { "id": 903, "text": "Confidentiality" },
+        { "id": 904, "text": "Non-repudiation" }
+      ],
+      "selectedOptionId": null
+    }
+  ],
+  "publishedResultId": null
+}
+```
+
+The actual response contains the examination's options but no correctness
+flags or answer key. Save an answer with HTTP 204:
+
+```http
+PUT /api/student/exams/101/answers/301
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+```json
+{ "selectedOptionId": 901 }
+```
+
+Manual submission returns HTTP 204:
+
+```http
+POST /api/student/exams/101/submit
+Authorization: Bearer <access_token>
+```
+
+A repeated submission is idempotent and also returns HTTP 204. An answer
+write after finalization returns HTTP 409. Starting before the scheduled
+window or after it closes returns HTTP 409; a missing/invalid token returns
+HTTP 401, and invalid input returns HTTP 400.
+
+### Result response example
+
+`GET /api/student/results?page=1&pageSize=10` returns only results already
+published to the authenticated student:
+
+```json
+{
+  "items": [
+    {
+      "id": 801,
+      "examId": 101,
+      "examTitle": "Cybersecurity Assessment",
+      "subject": "Cybersecurity Fundamentals",
+      "studentId": 42,
+      "studentName": "Demo Student",
+      "examDate": "2026-12-15T09:00:00Z",
+      "submittedAtUtc": "2026-12-15T09:25:00Z",
+      "submissionReason": "Manual",
+      "published": true,
+      "awardedMarks": 24.00,
+      "totalMarks": 30.00,
+      "percentage": 80.0000,
+      "passed": true,
+      "totalQuestions": 10,
+      "answered": 9,
+      "correct": 8,
+      "unanswered": 1,
+      "incorrect": 1
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 10
+}
+```
 
 ## Phase 9 browser activity monitoring
 

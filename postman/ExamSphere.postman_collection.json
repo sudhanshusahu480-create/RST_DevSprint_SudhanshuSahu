@@ -1449,6 +1449,482 @@
           ]
         },
         {
+          "name": "Phase 7-8 attempts and results",
+          "item": [
+            {
+              "name": "Student login",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/auth/login",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student login returns HTTP 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.environment.set('token', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Student dashboard",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/student/dashboard",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student dashboard returns HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List assigned student examinations",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/student/exams",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Student exams return HTTP 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const exams = pm.response.json();",
+                      "  const available = exams.find(exam => exam.title === 'Cybersecurity Assessment' && exam.status === 'Available');",
+                      "  const upcoming = exams.find(exam => exam.title === 'DBMS Assessment' && exam.status === 'Upcoming');",
+                      "  if (available) pm.environment.set('examId', available.id);",
+                      "  if (upcoming) pm.environment.set('upcomingExamId', upcoming.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reject start before scheduled window",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/student/exams/{{upcomingExamId}}/start",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Starting an upcoming examination returns HTTP 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Start available examination",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/student/exams/{{examId}}/start",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Start returns HTTP 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const attempt = pm.response.json();",
+                      "  pm.environment.set('attemptId', attempt.id);",
+                      "  pm.environment.set('questionId', attempt.questions[0].id);",
+                      "  pm.environment.set('selectedOptionId', attempt.questions[0].options[0].id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reject invalid answer option",
+              "request": {
+                "method": "PUT",
+                "url": "{{apiUrl}}/api/student/exams/{{examId}}/answers/{{questionId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"selectedOptionId\": 999999999999\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Invalid answer option returns HTTP 400', () => pm.response.to.have.status(400));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Save answer",
+              "request": {
+                "method": "PUT",
+                "url": "{{apiUrl}}/api/student/exams/{{examId}}/answers/{{questionId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"selectedOptionId\": {{selectedOptionId}}\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Answer save returns HTTP 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Record activity for active attempt",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/attempts/{{attemptId}}/activity",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eventType\": \"ContextMenu\",\n  \"warningMessage\": \"Postman API demonstration event; not evidence of misconduct.\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Activity event returns HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Submit attempt",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/student/exams/{{examId}}/submit",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Submission returns HTTP 204', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Repeat submission after finalization (idempotent)",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/student/exams/{{examId}}/submit",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Repeated finalized submission is idempotent (HTTP 204)', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reject answer after finalization",
+              "request": {
+                "method": "PUT",
+                "url": "{{apiUrl}}/api/student/exams/{{examId}}/answers/{{questionId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"selectedOptionId\": {{selectedOptionId}}\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Answer mutation after finalization returns HTTP 409', () => pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List published student results",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/student/results?page=1&pageSize=25",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Published student results return HTTP 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.expect(pm.response.json()).to.have.property('items');"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Reject anonymous student dashboard",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/student/dashboard",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Anonymous student dashboard returns HTTP 401', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Phase 8 authorized result management",
+          "item": [
+            {
+              "name": "Management login",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/auth/login",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{managementEmail}}\",\n  \"password\": \"{{managementPassword}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Management login returns HTTP 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) pm.environment.set('token', pm.response.json().accessToken);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "List authorized results",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/results?page=1&pageSize=25",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Authorized results return HTTP 200', () => pm.response.to.have.status(200));",
+                      "if (pm.response.code === 200) {",
+                      "  const result = pm.response.json().items.find(item => !item.published);",
+                      "  if (result) pm.environment.set('resultId', result.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Review authorized exam activity",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/exams/{{examId}}/activity?page=1&pageSize=100",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Authorized activity review returns HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Publish authorized result",
+              "request": {
+                "method": "POST",
+                "url": "{{apiUrl}}/api/results/{{resultId}}/publish",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Publishing an authorized result returns HTTP 200', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "Phase 10 role dashboards",
           "item": [
             {

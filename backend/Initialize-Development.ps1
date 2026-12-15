@@ -16,6 +16,15 @@ foreach ($role in 'Administrator','Examiner','Student') {
     $settings["Demo:${role}:Email"] = "$($role.ToLowerInvariant())@examsphere.test"
     $settings["Demo:${role}:Password"] = New-LocalSecret
 }
+foreach ($role in 'Examiner2','Examiner3') {
+    $settings["Demo:${role}:Email"] = "$($role.ToLowerInvariant())@examsphere.test"
+    $settings["Demo:${role}:Password"] = New-LocalSecret
+}
+foreach ($number in 2..10) {
+    $role = "Student$number"
+    $settings["Demo:${role}:Email"] = "$($role.ToLowerInvariant())@examsphere.test"
+    $settings["Demo:${role}:Password"] = New-LocalSecret
+}
 foreach ($name in $existing) { $settings.Remove($name) }
 if ($settings.Count) {
     $settings | ConvertTo-Json | dotnet user-secrets set --project $PSScriptRoot | Out-Null

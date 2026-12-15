@@ -44,26 +44,23 @@ CREATE DATABASE examsphere;
 
 Skip database creation if the database already exists.
 
-## Step 5: Configure Database Connection
+## Step 5: Configure Database and Local Secrets
 
-Initialize local secret storage if required:
-
-```powershell
-dotnet user-secrets init --project backend
-```
-
-Configure the connection string:
+The backend project already has a User Secrets identifier. Set the
+PostgreSQL connection string privately:
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=examsphere;Username=postgres;Password=YOUR_PASSWORD" --project backend
+dotnet user-secrets set "DATABASE_CONNECTION_STRING" "Host=localhost;Port=5432;Database=examsphere;Username=YOUR_LOCAL_ROLE;Password=YOUR_LOCAL_PASSWORD" --project backend
 ```
 
-Configure JWT settings using the actual
-configuration keys defined in the backend.
+The Development initializer creates a random JWT signing key and
+generates any missing demo account passwords in User Secrets. It
+preserves values already configured. Never commit actual credentials.
 
-Use a strong randomly generated signing secret.
-
-Never commit actual credentials.
+`backend/.env.example` and `docs/backend-env-example.env` list the
+backend configuration names and safe placeholders. These are examples,
+not files automatically loaded by ASP.NET Core. Use .NET User Secrets
+or process environment variables.
 
 ## Step 6: Apply Migrations
 
@@ -78,22 +75,41 @@ dotnet ef migrations list --project backend
 dotnet ef migrations has-pending-model-changes --project backend
 ```
 
-## Step 7: Initialize Demo Accounts
+## Step 7: Initialize Demo Accounts and Data
 
-Use the existing development initialization script:
+From the repository root in PowerShell, initialize credentials,
+apply migrations, build Release output, and run the explicit
+Development-only seed:
 
-backend/Initialize-Development.ps1
+```powershell
+.\backend\Initialize-Development.ps1
+dotnet ef database update --project backend
+dotnet build backend --configuration Release
+dotnet run --project backend --configuration Release --no-build -- --SeedDemoData=true
+```
 
-Review the script's parameters and existing
-initialization instructions before execution.
+The last line is the exact repeatable seed command. The seed is
+restricted to Development and the local database named `examsphere`.
+It is additive and idempotent: it does not reset the database or
+overwrite existing demo passwords. Do not use it against production.
 
-The supported demo identities are:
+The dataset includes 14 demo accounts, four subjects, 40 questions,
+six examinations, 15 historical results and 90 labeled synthetic
+monitoring events. Examinations are scheduled relative to the first
+seed time; re-running the seed does not move existing schedules.
+
+Primary demo identities are:
 
 - administrator@examsphere.test
 - examiner@examsphere.test
 - student@examsphere.test
 
-Keep generated passwords in local secret storage.
+To view account values on the local machine, run
+`dotnet user-secrets list --project backend` in a private terminal.
+Use the corresponding `Demo:*:Email` and `Demo:*:Password` entries.
+The output also includes other private settings; never share it.
+See [DEMO-GUIDE.md](DEMO-GUIDE.md) for all 14 account emails and
+the role-by-role demo workflow.
 
 ## Step 8: Start Backend
 
@@ -115,18 +131,22 @@ Health endpoint:
 
 http://localhost:5000/api/health
 
-## Step 9: Start Frontend
+## Step 9: Configure and Start Frontend
 
 Open another terminal:
 
 ```powershell
-cd frontend
-npm run dev
+npm.cmd --prefix frontend run dev
 ```
 
 Open:
 
 http://localhost:5173
+
+The API base URL defaults to `http://localhost:5000`. If a local
+override is needed, copy `frontend/.env.example` to the ignored
+`frontend/.env` and set `VITE_API_URL`. `docs/frontend-env-example.env`
+contains the same safe values.
 
 ## Step 10: API Testing
 
@@ -137,6 +157,12 @@ Configure the local base URL and demonstration
 credentials privately.
 
 Authenticate before accessing protected endpoints.
+
+Protected calls use `Authorization: Bearer <access_token>`. Obtain a
+token through `POST /api/auth/login`. Do not save an actual password
+or access token in the checked-in Postman environment.
+See [API-DOCUMENTATION.md](API-DOCUMENTATION.md) for endpoint
+contracts and request/response examples.
 
 Test successful requests, unauthorized requests,
 invalid input, examination schedule restrictions
@@ -166,6 +192,13 @@ Do not reset the database.
 
 Verify backend health, frontend API configuration
 and the allowed CORS origin.
+
+### Demo initializer refuses to run
+
+Confirm the environment is Development, the configured database is
+named `examsphere`, local User Secrets contain generated demo settings,
+and all four migrations are applied. The initializer intentionally
+refuses other environments and database names.
 
 ### Session expired
 

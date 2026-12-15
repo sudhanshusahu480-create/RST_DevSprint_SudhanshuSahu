@@ -429,5 +429,6 @@ FodyWeavers.xsd
 .env.*
 !.env.example
 !/docs/backend-env-example.env
+!/docs/frontend-env-example.env
 frontend/test-results/
 frontend/playwright-report/

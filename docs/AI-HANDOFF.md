@@ -1,6 +1,10 @@
-# ExamSphere handoff · 15 December 2026
+# ExamSphere handoff — final submission
 
-Phase 4 is implemented on feature/auth. Owner review is pending. No commit or push was made.
+Phases 0-11 are implemented. The final submission package is being
+verified on `main`; no commit or push has been made yet. The historical
+implementation notes below are retained as a development record. See
+the final submission checkpoint at the end for current verification,
+demo-data, screenshot and handoff status.
 
 ## What changed
 
@@ -150,4 +154,31 @@ The project was verified against the actual development database and isolated te
 
 Final release backend build, frontend production build and frontend lint passed. The isolated xUnit suite passed 15 tests, including dashboard authorization and an active-attempt automatic-finalization test. Playwright passed 7 tests after route assertions were updated for Phase 10 dashboards. The PostgreSQL integrity script passed all 27 assertions. NuGet and npm audits reported no known vulnerabilities.
 
-Live smoke verified API health and Swagger. Postman collection and environment JSON parsed successfully, but no external Postman runner execution was available. Screenshots and public GitHub collaborator/submission settings require manual owner action.
+Live smoke verified API health and Swagger. Postman collection and environment JSON parsed successfully, but no external Postman runner execution was available.
+
+## Final handoff status
+
+- The Development-only, idempotent demo seed ran twice against the
+  local `examsphere` database. It added 14 demo users, four subjects,
+  40 questions, six examinations, 15 historical results and 90
+  synthetic monitoring events. Re-running it did not duplicate the
+  seeded records or overwrite existing demo passwords.
+- Live administrator, examiner and student dashboards returned HTTP
+  200. The student management-dashboard request returned HTTP 403.
+  The primary student retained available exams and a published result.
+- Seventeen real application screenshots were captured. The
+  automatic-submission screenshot was not completed before the
+  handoff; automatic finalization remains covered by the existing
+  focused test.
+- `git diff --check` and local JSON parsing for both Postman files
+  passed. The Postman CLI is not installed, so collection execution
+  remains unverified. External background-worker restart recovery
+  also remains unverified.
+- The final build/test process was interrupted while the submission
+  was being prepared. Previously recorded Phase 11 Release builds,
+  lint and tests passed; the demo seeder was subsequently built and
+  executed as part of the actual seed run.
+- GitHub CLI authentication was unavailable. Repository visibility
+  was confirmed using anonymous GitHub metadata, but collaborator
+  access could not be verified. No commit or push had been made at
+  the time this handoff was written.

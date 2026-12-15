@@ -6,6 +6,8 @@ Developed by Sudhanshu Sahu
 RST DevSprint — .NET Competition
 Individual Participation
 
+[GitHub repository](https://github.com/sudhanshusahu480-create/RST_DevSprint_SudhanshuSahu)
+
 ## Project Overview
 
 ExamSphere is a full-stack online examination and
@@ -213,20 +215,64 @@ Application URLs:
 
 ## Demo Accounts
 
-The development environment supports the following
-demonstration accounts:
+The development environment includes 14 demo accounts:
 
 | Role | Email |
 |------|-------|
 | Administrator | administrator@examsphere.test |
 | Examiner | examiner@examsphere.test |
 | Student | student@examsphere.test |
+| Examiner | examiner2@examsphere.test |
+| Examiner | examiner3@examsphere.test |
+| Students | student2@examsphere.test through student10@examsphere.test |
 
-Demo passwords are configured locally using the
-development initialization process.
+The development initialization script generates
+passwords for any missing demo accounts and stores
+them in local .NET User Secrets. It preserves secret
+values that are already configured. Never put demo
+passwords or JWT secrets in Git.
 
-Refer to docs/HOW-TO-RUN.md for initialization
-instructions.
+## Reproducible Demonstration Data
+
+After configuring PostgreSQL and the backend User
+Secrets as described in [the setup guide](docs/HOW-TO-RUN.md),
+run these commands from the repository root in PowerShell:
+
+```powershell
+.\backend\Initialize-Development.ps1
+dotnet ef database update --project backend
+dotnet build backend --configuration Release
+dotnet run --project backend --configuration Release --no-build -- --SeedDemoData=true
+```
+
+The explicit seed command is Development-only,
+targets the local `examsphere` database, and can be
+run repeatedly. It adds demo records without deleting
+the database or changing existing demo passwords.
+Do not use it against production data.
+
+The dataset includes four demo subjects, 40 questions,
+six examinations, 15 historical results and 90
+synthetic monitoring events. The primary Examiner
+has access to all four demo subjects and owns the
+demo examinations. Synthetic monitoring entries are
+clearly labeled and are not evidence of real misconduct.
+See the [demonstration guide](docs/DEMO-GUIDE.md)
+for exam details and role-by-role walkthroughs.
+
+To look up the demo credentials privately on the
+machine where the seed was run:
+
+```powershell
+dotnet user-secrets list --project backend
+```
+
+Use only the `Demo:*:Email` and `Demo:*:Password`
+entries for the account you need. This command also
+prints other local settings, including secrets, so
+keep its output private and do not paste it into Git,
+chat, screenshots or issue reports. Existing account
+passwords are not printed in this README.
 
 Actual credentials must be provided securely
 during evaluation and must not be committed
@@ -243,6 +289,10 @@ to the public repository.
 | Questions | /api/questions |
 | Examinations | /api/exams |
 | Student Dashboard | GET /api/student/dashboard |
+| Administrator Dashboard | GET /api/dashboard/administrator |
+| Examiner Dashboard | GET /api/dashboard/examiner |
+| Student Attempts | /api/student/exams |
+| Student Results | GET /api/student/results |
 | Activity Submission | POST /api/attempts/{attemptId}/activity |
 | Exam Activity | GET /api/exams/{examId}/activity |
 | Attempt Activity | GET /api/attempts/{attemptId}/activity |
@@ -269,6 +319,13 @@ POST /api/auth/login
 
 See [API Documentation](docs/API-DOCUMENTATION.md).
 
+The API also has runnable examples in the
+[Postman collection](postman/ExamSphere.postman_collection.json)
+and a blank local-only
+[Postman environment template](postman/Local.postman_environment.json).
+Swagger is available at [http://localhost:5000/swagger](http://localhost:5000/swagger)
+when the Development backend is running.
+
 ## Database Schema
 
 The relational database includes the following
@@ -293,6 +350,83 @@ Entity Framework Core migrations maintain the
 database schema.
 
 See [ER Diagram](docs/ER-DIAGRAM.md).
+
+The four applied migrations are in
+[backend/Migrations](backend/Migrations/). The schema guide lists
+physical PostgreSQL column types, keys and foreign-key relationships.
+
+## Application Screenshots
+
+Screenshots below were captured from the running application at a
+1440x900 desktop viewport with the populated local PostgreSQL database.
+Long pages use full-page captures at the same desktop width.
+Demo identities and records are fictional; no credentials or tokens
+appear in the images.
+
+### A. Authentication
+
+#### Login
+![ExamSphere login](docs/screenshots/01-login.png)
+
+### B. Administrator Portal
+
+#### Administrator dashboard
+![Administrator dashboard with live statistics](docs/screenshots/02-admin-dashboard.png)
+
+#### User management
+![Administrator user directory](docs/screenshots/03-user-management.png)
+
+#### Subject management
+![Subjects and examiner assignments](docs/screenshots/04-subject-management.png)
+
+#### Question bank
+![Populated multiple-choice question bank](docs/screenshots/05-question-bank.png)
+
+#### Question editor
+![Question editor showing four options and the correct-answer selector](docs/screenshots/06-question-editor.png)
+
+#### Examination management
+![Examination list with lifecycle statuses](docs/screenshots/07-examination-management.png)
+
+#### Examination editor
+![Draft examination configuration, questions, schedule and assignments](docs/screenshots/08-examination-editor.png)
+
+### C. Examiner Portal
+
+#### Examiner dashboard
+![Scoped examiner dashboard](docs/screenshots/09-examiner-dashboard.png)
+
+### D. Student Portal
+
+#### Student dashboard
+![Student dashboard with assigned examinations and published results](docs/screenshots/10-student-dashboard.png)
+
+#### Student examinations
+![Available, upcoming and completed assigned examinations](docs/screenshots/11-student-examinations.png)
+
+#### Student results
+![Published marks and pass or fail result](docs/screenshots/16-student-results.png)
+
+### E. Examination Workspace
+
+#### Active examination
+![Active examination workspace with questions, answer navigation and timer](docs/screenshots/12-examination-workspace.png)
+
+### F. Monitoring and Results
+
+#### Browser activity warning
+![Actual context-menu activity warning during an active attempt](docs/screenshots/13-monitoring-warning.png)
+This warning was triggered by a demonstration browser interaction.
+Seeded monitoring events and scripted demonstration activity are not
+evidence of real student misconduct.
+
+#### Monitoring dashboard
+![Authorized browser activity records and event summaries](docs/screenshots/14-monitoring-dashboard.png)
+The displayed historical activity is synthetic demonstration data.
+
+#### Result management
+![Examiner result review and publication status](docs/screenshots/15-result-management.png)
+Historical scores shown here are generated demonstration results.
 
 ## Security
 
@@ -326,36 +460,25 @@ Final development verification:
 | Automatic Finalization Test | Passed |
 | NuGet Vulnerability Audit | No known vulnerabilities |
 | npm Vulnerability Audit | No known vulnerabilities |
+| Live administrator dashboard | HTTP 200 |
+| Live examiner dashboard | HTTP 200 |
+| Live student dashboard and results | HTTP 200 |
+| Student access to management dashboards | HTTP 403 |
 | Swagger | HTTP 200 |
 | Database Migrations | Four applied |
 | Pending EF Model Changes | None |
-| Postman JSON Validation | Passed |
+| Postman JSON validation | Passed |
 
-These results reflect the final development
-verification report.
+The final development suite reported 15 xUnit tests, 7 Playwright
+tests and 27 PostgreSQL integrity assertions passing. The automatic
+finalization test passed. The demonstration seed was executed twice
+with stable counts: 14 users, four demonstration subjects, 40
+questions, six examinations, 15 historical results and 90 labeled
+synthetic monitoring events.
 
 External Postman collection execution and
 background-worker restart recovery remain
 unverified.
-
-## Screenshots
-
-Actual application screenshots should be placed
-in docs/screenshots/ and linked here.
-
-Recommended screens:
-
-- Login
-- Administrator dashboard
-- Examiner dashboard
-- Student dashboard
-- Question bank
-- Examination creation
-- Active examination workspace
-- Browser monitoring
-- Published examination result
-
-Screenshot capture remains a manual submission task.
 
 ## Documentation
 
@@ -366,6 +489,10 @@ Screenshot capture remains a manual submission task.
 - [Security](docs/SECURITY.md)
 - [Demonstration Guide](docs/DEMO-GUIDE.md)
 - [Viva Preparation](docs/VIVA-PREPARATION.md)
+- [Backend environment example](backend/.env.example)
+- [Frontend environment example](frontend/.env.example)
+- [Backend environment reference](docs/backend-env-example.env)
+- [Frontend environment reference](docs/frontend-env-example.env)
 
 ## Known Limitations
 
@@ -377,6 +504,17 @@ Screenshot capture remains a manual submission task.
   unverified.
 - Background-worker restart recovery requires
   additional verification.
+- An automatic-submission screenshot was not
+  captured; automatic finalization is covered
+  by the existing focused test.
+- The role dashboard lifecycle totals include
+  published examinations; the single draft is
+  visible in examination management but excluded
+  from that dashboard total.
+- The official problem-statement PDF was not
+  present in the supplied repository workspace;
+  documentation was checked against the pasted
+  submission requirements.
 
 ## Future Improvements
 

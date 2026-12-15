@@ -63,6 +63,29 @@ PostgreSQL stores users, subjects, questions,
 examinations, assignments, attempts, answers,
 results and monitoring activity.
 
+## Project Structure
+
+```text
+backend/
+  Controllers/   HTTP routes and authorization attributes
+  Data/          EF Core context and development seeders
+  DTOs/          Validated request and response contracts
+  Migrations/    Versioned PostgreSQL schema changes
+  Middleware/    Request-wide error and correlation handling
+  Models/        Persistent entities and domain enums
+  Security/      JWT and token configuration
+  Services/      Authentication, authorization and business rules
+
+frontend/
+  public/        Static assets
+  src/
+    components/  Shared layout and UI controls
+    contexts/    Authentication state
+    pages/       Role, catalog, exam, result and monitoring pages
+    services/    Typed HTTP API client
+    types/       Frontend API contracts
+```
+
 ## Design Principles
 
 - Separation of concerns.
@@ -74,6 +97,32 @@ results and monitoring activity.
 - Server-side validation.
 - Resource-level authorization.
 - Transactional examination finalization.
+
+## Design Patterns and Decisions
+
+- Controllers stay thin: they bind HTTP input, apply route-level
+  authorization and delegate business work to scoped services.
+- Request and response DTOs keep internal EF entities out of the
+  public API and prevent student endpoints from exposing answer keys.
+- EF Core with PostgreSQL provides relational constraints and
+  parameterized, asynchronous database access.
+- The finalizer is shared by manual submission and the expiry worker,
+  so scoring and result creation follow the same transactional path.
+- JWT bearer authentication is short-lived and checks role, issuer,
+  audience, signature, expiry and the account security version.
+- React Router separates role-protected pages while the typed API
+  client centralizes bearer headers and error handling.
+- Lightweight CSS and SVG-based presentation avoid adding a chart
+  dependency for the dashboard summaries.
+
+## Technical Justifications
+
+ASP.NET Core and EF Core provide typed HTTP contracts, dependency
+injection, asynchronous database operations and versioned migrations.
+PostgreSQL constraints protect relationships even when requests race.
+React and TypeScript support a responsive, shared portal without
+duplicating the API model. Browser monitoring records only a limited
+set of events and remains a review signal rather than a verdict.
 
 ## Authentication Flow
 

@@ -142,6 +142,12 @@ services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+if (config.GetValue<bool>("SeedDemoData"))
+{
+    await DemoSeed.RunAsync(app);
+    await DemoDatasetSeed.RunAsync(app);
+    return;
+}
 if (config.GetValue<bool>("SeedDemo"))
 {
     await DemoSeed.RunAsync(app);
