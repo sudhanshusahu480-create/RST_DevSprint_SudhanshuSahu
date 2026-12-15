@@ -180,5 +180,5 @@ Live smoke verified API health and Swagger. Postman collection and environment J
   executed as part of the actual seed run.
 - GitHub CLI authentication was unavailable. Repository visibility
   was confirmed using anonymous GitHub metadata, but collaborator
-  access could not be verified. No commit or push had been made at
-  the time this handoff was written.
+  access could not be verified. The final package is committed and
+  pushed to `main`.

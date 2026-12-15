@@ -1,7 +1,7 @@
 # ExamSphere - Project Progress
 
 ## Current Checkpoint
-Phases 0-11 are implemented. Final documentation and 17 demonstration screenshots are prepared on `main`; commit and push are the remaining submission actions.
+Phases 0-11 are implemented. Final documentation and 16 verified demonstration screenshots are committed and pushed to `main`.
 
 ## Completed
 - Phase 0: Development environment setup
@@ -28,7 +28,7 @@ Phases 0-11 are implemented. Final documentation and 17 demonstration screenshot
 
 ## Pending
 - Application phases: none
-- Final packaging: verify screenshot gallery and documentation, run focused final builds, then commit and push the approved submission
+- Final packaging: complete; the deadline interrupted an additional build/test rerun
 - External Postman execution and public repository collaborator/submission settings require owner access
 
 ## Development Terminals
