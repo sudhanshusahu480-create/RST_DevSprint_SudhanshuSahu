@@ -1,19 +1,36 @@
+using ExamSphere.Data;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace ExamSphere.Controllers;
 
 [ApiController]
 [Route("api/health")]
-public class HealthController : ControllerBase
+public class HealthController(AppDbContext dbContext) : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get()
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        return Ok(new
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(3));
+        bool databaseAvailable;
+        try
         {
-            status = "healthy",
+            databaseAvailable = await dbContext.Database.CanConnectAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            databaseAvailable = false;
+        }
+
+        return StatusCode(databaseAvailable ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable, new
+        {
+            status = databaseAvailable ? "healthy" : "unhealthy",
             application = "ExamSphere",
-            timestamp = DateTime.UtcNow
+            timestamp = DateTime.UtcNow,
+            database = databaseAvailable ? "connected" : "unavailable"
         });
     }
 }

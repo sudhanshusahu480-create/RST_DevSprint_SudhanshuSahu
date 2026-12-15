@@ -428,3 +428,4 @@ FodyWeavers.xsd
 .env
 .env.*
 !.env.example
+!/docs/backend-env-example.env
