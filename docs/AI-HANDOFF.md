@@ -123,3 +123,31 @@ The migration was first validated on `examsphere_phase4_test`, where the empty-d
 ## Phase 9 checkpoint
 
 The existing `ExamActivityLogs` table is reused without a new migration. Student attempt events are accepted only for the authenticated active attempt before its deadline. Browser events are deduplicated within a two-second window. Management routes require administrator or authorized examiner scope. The React workspace records visibility, blur, fullscreen, copy, paste and context-menu events and removes listeners on unmount or finalization. The monitoring page shows server-side summary counts and paginated records.
+
+## Phase 10 checkpoint
+
+Administrator and Examiner role dashboards now use database-backed `/api/dashboard/administrator` and `/api/dashboard/examiner` endpoints. The service calculates role scope, published-exam lifecycle counts, assignments, attempts, results and monitoring totals using EF Core async queries. Examiner totals are restricted to owned examinations and current subject grants.
+
+React login redirects Administrator to `/admin/dashboard` and Examiner to `/examiner/dashboard`. Both dashboards show lifecycle, participation, result status, recent examinations, monitoring activity and quick actions.
+
+Verified on 15 December 2026:
+
+| Check | Result |
+| --- | --- |
+| Backend Release build | Passed, zero warnings/errors |
+| Frontend build | Passed |
+| Frontend lint | Passed |
+| Isolated dashboard and authorization tests | 14 xUnit tests passed |
+| Live administrator dashboard | HTTP 200 |
+| Live examiner dashboard | HTTP 200 |
+| Student administrator dashboard access | HTTP 403 |
+
+No migration or new package was required.
+
+## Phase 11 final verification
+
+The project was verified against the actual development database and isolated test databases. Migration history contains all four migrations, including 20261215102446_AttemptScoreSummary. EF Core reports no pending model changes.
+
+Final release backend build, frontend production build and frontend lint passed. The isolated xUnit suite passed 15 tests, including dashboard authorization and an active-attempt automatic-finalization test. Playwright passed 7 tests after route assertions were updated for Phase 10 dashboards. The PostgreSQL integrity script passed all 27 assertions. NuGet and npm audits reported no known vulnerabilities.
+
+Live smoke verified API health and Swagger. Postman collection and environment JSON parsed successfully, but no external Postman runner execution was available. Screenshots and public GitHub collaborator/submission settings require manual owner action.

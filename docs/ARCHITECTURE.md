@@ -1,54 +1,166 @@
-# Architecture
 
-## Request flow
+# ExamSphere — System Architecture
 
-React uses HTTP to call ASP.NET Core controllers. The health controller checks PostgreSQL through the scoped EF Core `AppDbContext` and Npgsql. Later exam workflows will put business rules in services called by controllers. Development Swagger, centralized exception handling, and the CORS policy for `http://localhost:5173` are available.
+## Architecture Overview
 
-## Database foundation
+ExamSphere uses a layered client-server architecture
+with a React frontend, ASP.NET Core Web API,
+Entity Framework Core and PostgreSQL.
 
-- `backend/Models` contains the eleven entities and enums. `backend/Data` contains the DbContext and model configuration. `backend/Migrations` records schema changes and includes the PostgreSQL publication guards.
-- Configuration prefers a nonblank `DATABASE_CONNECTION_STRING` environment variable. Otherwise it reads `ConnectionStrings:DefaultConnection`, which can come from .NET User Secrets in Development or from `ConnectionStrings__DefaultConnection`. The backend reads process environment variables. The example files serve as configuration references.
-- Apply migrations explicitly from the repository root with `dotnet ef database update --project backend -- --environment Development`. Confirm that the configured connection points to the intended local database first.
-- Composite foreign keys prevent an answer from pointing to the wrong exam, question, or option. Restricted foreign keys keep deletes from silently removing related history.
-- Save the draft exam, question links, and question options before setting the exam to Published. These steps can run in one transaction. The PostgreSQL triggers coordinate publication and concurrent edits by writing the same parent rows. Failed publication rolls back question freezes. Reload any tracked bank questions before reading their updated `IsFrozen` values.
-- The future question service should lock the question parent before editing options, write the options in one transaction, and verify the four-option rule before committing. When changing the correct option, clear the previous correct flag before setting the new one to satisfy the immediate unique index.
+## System Diagram
 
-## Health and local development
+```mermaid
+flowchart TD
+    A[Administrator] --> UI
+    E[Examiner] --> UI
+    S[Student] --> UI
 
-Run `dotnet run --project backend --launch-profile http` to match `frontend/.env.example`. The development API uses port 5000. Vite uses port 5173. PostgreSQL defaults to port 5432.
+    UI[React TypeScript Frontend]
+    UI -->|HTTP REST and JWT| API
 
-`GET /api/health` checks PostgreSQL connectivity with a three-second cancellation budget. It returns HTTP 200 with `database: connected` or HTTP 503 with `database: unavailable`. Both responses retain `status`, `application`, and a UTC `timestamp`. The response omits database exception and connection details. Verify migrations separately through EF Core.
+    API[ASP.NET Core Controllers]
+    API --> AUTH[Authentication and Authorization]
+    API --> SERVICES[Application Services]
 
-Run database checks on the [isolated test database](HOW-TO-RUN.md). See [the database diagram and field reference](ER-DIAGRAM.md).
+    SERVICES --> EF[Entity Framework Core]
+    EF --> DB[(PostgreSQL)]
 
-## Phase 4 application boundary
+    WORKER[Expiry Background Worker]
+    WORKER --> FINAL[Attempt Finalization Service]
+    FINAL --> EF
 
-The application remains one deployable backend. AuthController and UsersController receive explicit request types. Data annotations validate inputs. JSON binding rejects unknown fields. IAuthService and IUserService define the workflows. Their implementations use the scoped DbContext directly. The API returns response DTOs so the password hash and internal version cannot be serialized as user data.
+    SERVICES --> FINAL
+```
 
-The JWT handler validates tokens and checks the active database account on each authenticated request. The ManageUsers policy requires Administrator. The React auth provider keeps the access token in memory and schedules expiry. The typed client sends bearer headers, handles error responses and cancels obsolete directory searches. Student and examiner accounts share the profile page. The administrator landing route is /admin/users.
+## Architecture Layers
 
-An application-level transaction lock in PostgreSQL coordinates role and activation changes across API instances. Each writer acquires the lock before reading the current administrator count. PostgreSQL releases it on commit or rollback. The database unique email index handles concurrent duplicate creation. The API translates conflicts into HTTP 409. See [security](SECURITY.md) for trust boundaries and tradeoffs.
+### Presentation Layer
 
-## Phase 5 catalog
+React and TypeScript provide role-based dashboards,
+forms, examination interfaces, result pages and
+monitoring views.
 
-SubjectsController and QuestionsController use the scoped QuestionBankService and project explicit DTOs. The service filters by assigned subjects before querying examiner-visible questions. The catalog and account services use the same transaction lock for writes so grants and account role changes have a consistent order. Question changes also lock their row before checking the published flag, coordinating with Phase 3 publication.
+### Controller Layer
 
-An immediate filtered index permits at most one correct option. Editing clears the previous correct flag before writing the replacement in the same transaction. Deferred constraint triggers verify the final set at commit. A failed write rolls back the question and all option changes together. The database also enforces subject-name uniqueness using a generated normalized value. Subject deletes rely on foreign keys to preserve referenced questions and exams.
+ASP.NET Core controllers expose REST endpoints,
+receive validated requests and delegate business
+operations to application services.
 
-## Phase 6 exams and scheduling
+### Service Layer
 
-ExamsController uses ExamService. The service projects question choices without loading answer content into the response. A draft write snapshots selected question marks and computes its total on the server. Publication validates the saved total and the current option counts, checks assigned users, and freezes the examination and question content through the existing PostgreSQL guards. No migration was needed.
+Application services enforce examination rules,
+authorization, scheduling, answer persistence,
+scoring and result publication.
 
-Exam writes share the advisory transaction lock used by account and catalog workflows. Established exam rows are also locked during mutations. This orders grant changes, eligibility changes and question edits with publication. A repeated publish encounters the published state and returns 409. Exam review uses a repeatable-read transaction for a coherent snapshot across its queries. Raw database writers remain subject to existing database triggers and must use the application workflow for student assignment eligibility and immutability.
+### Data Access Layer
 
-TimeProvider supplies authoritative UTC timestamps. The browser converts schedule inputs to UTC, displays schedules in the user's timezone and renders the status returned by the server. The deadline helper returns the earlier of the scheduled end and attempt start plus duration, or scheduled end alone when duration is absent. No attempt workflow uses the helper in this phase.
+Entity Framework Core manages relational data,
+database queries, transactions and migrations.
 
-## Phase 7 and 8 attempts
+### Database Layer
 
-StudentPortal validates assignment, published status and schedule before creating an attempt. AttemptGate serializes start, answer, submit and reconciliation operations with a PostgreSQL lock on the exam assignment row. StudentAnswer uses alternate keys tying it to the same attempt, exam and question, and validates the selected option through foreign keys.
+PostgreSQL stores users, subjects, questions,
+examinations, assignments, attempts, answers,
+results and monitoring activity.
 
-AttemptFinalizer is the shared manual and automatic scoring workflow. It creates one ExamResult per attempt inside the assignment transaction and derives correctness from immutable published question options. ExpiryWorker runs reconciliation every five seconds in a bounded scoped batch; failures are logged and retried. ResultService reconciles due attempts before result lists and exposes only published results to students.
+## Design Principles
 
-## Phase 9 monitoring
+- Separation of concerns.
+- Dependency injection.
+- Explicit request and response DTOs.
+- Service-based business logic.
+- Asynchronous database operations.
+- Centralized exception handling.
+- Server-side validation.
+- Resource-level authorization.
+- Transactional examination finalization.
 
-MonitoringService derives the student and attempt from authenticated identity and server database state. Activity writes verify active ownership and the authoritative deadline inside the application workflow. Management list queries reuse examiner ownership and subject-grant scope. Existing `ExamActivityLogs` relationships and indexes support recording and retrieval; no Phase 9 schema migration is required.
+## Authentication Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as React
+    participant A as ASP.NET API
+    participant D as PostgreSQL
+
+    U->>F: Enter email and password
+    F->>A: POST /api/auth/login
+    A->>D: Retrieve account
+    D-->>A: Account and password hash
+    A->>A: Validate password and account status
+    A-->>F: JWT authentication response
+    F->>A: Protected request with JWT
+    A->>A: Validate token and permissions
+    A-->>F: Authorized response
+```
+
+## Examination Lifecycle
+
+```mermaid
+flowchart TD
+    A[Create Draft] --> B[Select Questions]
+    B --> C[Assign Students]
+    C --> D[Publish Examination]
+    D --> E[Scheduled Availability]
+    E --> F[Student Starts Attempt]
+    F --> G[Save Answers]
+    G --> H{Submission or Deadline}
+    H --> I[Transactional Finalization]
+    I --> J[Automatic Scoring]
+    J --> K[Result Review]
+    K --> L[Result Publication]
+    L --> M[Student Views Result]
+```
+
+## Deadline Enforcement
+
+The server determines examination eligibility
+and attempt deadlines using UTC timestamps.
+
+The browser countdown is a display mechanism,
+not the authority for examination expiry.
+
+An expired attempt cannot accept new answers.
+
+The background worker processes expired attempts
+using shared finalization logic.
+
+## Monitoring Architecture
+
+Browser event listeners detect selected activity
+during active examination attempts.
+
+Validated activity events are sent to the API,
+associated with the authenticated attempt and
+stored in PostgreSQL.
+
+Authorized administrators and examiners can
+review recorded activity.
+
+These events are review signals and are not
+definitive evidence of cheating.
+
+## Technology Decisions
+
+ASP.NET Core provides typed APIs, dependency
+injection and authentication infrastructure.
+
+React supports reusable interactive components
+and responsive role-based interfaces.
+
+PostgreSQL provides relational integrity,
+transactions and database constraints.
+
+Entity Framework Core provides structured
+database access and versioned schema migrations.
+
+JWT provides authenticated access to protected
+REST endpoints.
+
+## Scalability Considerations
+
+Future deployments may introduce distributed
+background processing, centralized monitoring,
+database performance optimization and secure
+persistent session management.

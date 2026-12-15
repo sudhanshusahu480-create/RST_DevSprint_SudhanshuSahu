@@ -116,6 +116,15 @@ Answer mutations reject cross-student access, unassigned or unpublished examinat
 | GET /api/exams/{examId}/activity | Administrator or authorized Examiner | Paginated activity and summary counts for the examination |
 | GET /api/attempts/{attemptId}/activity | Administrator or authorized Examiner | Paginated activity for one authorized attempt |
 
+## Phase 10 role dashboards
+
+| Method and route | Authorization | Success |
+| --- | --- | --- |
+| GET /api/dashboard/administrator | Administrator | Global database-backed role dashboard |
+| GET /api/dashboard/examiner | Examiner | Dashboard scoped to owned examinations and subject grants |
+
+Both responses include lifecycle counts, participation, attempt and result totals, pass/fail totals, monitoring totals, recent examinations and recent activity. Empty data is represented by zero counts and empty arrays.
+
 Event values are `TabSwitch`, `WindowBlur`, `FullscreenExit`, `Copy`, `Paste`, and `ContextMenu`. Cross-student, expired and finalized writes are rejected. Repeated identical events are deduplicated inside a two-second window. Monitoring does not expose clipboard content or calculate punishment.
 
 Lifecycle status is Draft while unpublished. For published exams, Upcoming means server time is before start, Active covers the start instant up to the end instant, and Completed starts at end.

@@ -56,6 +56,7 @@ services.AddScoped<AttemptGate>();
 services.AddScoped<AttemptFinalizer>();
 services.AddScoped<ResultService>();
 services.AddScoped<MonitoringService>();
+services.AddScoped<DashboardService>();
 services.AddHostedService<ExpiryWorker>();
 services.AddSingleton(TimeProvider.System);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);

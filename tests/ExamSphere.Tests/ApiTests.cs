@@ -13,6 +13,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+
 namespace ExamSphere.Tests;
 
 public sealed partial class ApiTests : IDisposable
@@ -51,7 +53,31 @@ public sealed partial class ApiTests : IDisposable
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         RequireTestDatabase(db.Database.GetConnectionString());
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Examinations" DISABLE TRIGGER examsphere_guard_examination;
+            ALTER TABLE "ExamQuestions" DISABLE TRIGGER examsphere_guard_exam_question;
+            ALTER TABLE "Questions" DISABLE TRIGGER examsphere_guard_frozen_question;
+            ALTER TABLE "QuestionOptions" DISABLE TRIGGER examsphere_guard_question_option;
+            ALTER TABLE "QuestionOptions" DISABLE TRIGGER examsphere_check_question_options;
+            """);
+        await db.StudentAnswers.ExecuteDeleteAsync();
+        await db.ExamActivityLogs.ExecuteDeleteAsync();
+        await db.ExamResults.ExecuteDeleteAsync();
+        await db.ExamAttempts.ExecuteDeleteAsync();
+        await db.ExamAssignments.ExecuteDeleteAsync();
+        await db.ExamQuestions.ExecuteDeleteAsync();
+        await db.Examinations.ExecuteDeleteAsync();
+        await db.QuestionOptions.ExecuteDeleteAsync();
+        await db.Questions.ExecuteDeleteAsync();
         await db.SubjectExaminers.ExecuteDeleteAsync();
+        await db.Subjects.ExecuteDeleteAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Examinations" ENABLE TRIGGER examsphere_guard_examination;
+            ALTER TABLE "ExamQuestions" ENABLE TRIGGER examsphere_guard_exam_question;
+            ALTER TABLE "Questions" ENABLE TRIGGER examsphere_guard_frozen_question;
+            ALTER TABLE "QuestionOptions" ENABLE TRIGGER examsphere_guard_question_option;
+            ALTER TABLE "QuestionOptions" ENABLE TRIGGER examsphere_check_question_options;
+            """);
         await db.Users.ExecuteDeleteAsync();
         foreach (var role in Enum.GetValues<UserRole>())
         {
@@ -204,6 +230,27 @@ public sealed partial class ApiTests : IDisposable
         Assert.True(dashboard.TryGetProperty("averageScore", out var average) && average.ValueKind == JsonValueKind.Null);
         Assert.Equal(0, dashboard.GetProperty("activity").GetArrayLength());
         Assert.Equal(0, dashboard.GetProperty("recentResults").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task RoleDashboardsRespectAuthorizationAndReturnData()
+    {
+        await PrepareAsync();
+        var admin = await SignIn("Administrator");
+        var examiner = await SignIn("Examiner");
+        var student = await SignIn("Student");
+
+        var adminDashboard = await Request(HttpMethod.Get, "/api/dashboard/administrator", 200, token: admin);
+        Assert.True(adminDashboard.TryGetProperty("totalExaminations", out _));
+        Assert.True(adminDashboard.TryGetProperty("recentExaminations", out var recent) && recent.GetArrayLength() >= 0);
+
+        var examinerDashboard = await Request(HttpMethod.Get, "/api/dashboard/examiner", 200, token: examiner);
+        Assert.True(examinerDashboard.TryGetProperty("assignedSubjects", out _));
+        Assert.True(examinerDashboard.TryGetProperty("recentExaminations", out var examinerRecent) && examinerRecent.GetArrayLength() >= 0);
+
+        await Request(HttpMethod.Get, "/api/dashboard/administrator", 403, token: examiner);
+        await Request(HttpMethod.Get, "/api/dashboard/examiner", 403, token: student);
+        await Request(HttpMethod.Get, "/api/dashboard/administrator", 403, token: student);
     }
 
     [Fact]

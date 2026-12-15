@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using ExamSphere.Data;
 using ExamSphere.DTOs;
+using ExamSphere.Models;
 using ExamSphere.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -186,6 +187,8 @@ public sealed partial class ApiTests
                 ALTER TABLE "Examinations" DISABLE TRIGGER examsphere_guard_examination;
                 ALTER TABLE "ExamQuestions" DISABLE TRIGGER examsphere_guard_exam_question;
                 ALTER TABLE "Questions" DISABLE TRIGGER examsphere_guard_frozen_question;
+                ALTER TABLE "QuestionOptions" DISABLE TRIGGER examsphere_guard_question_option;
+                ALTER TABLE "QuestionOptions" DISABLE TRIGGER examsphere_check_question_options;
                 """);
             await db.ExamAssignments.Where(a => a.ExamId == id).ExecuteDeleteAsync();
             await db.ExamQuestions.Where(q => q.ExamId == id).ExecuteDeleteAsync();
@@ -195,6 +198,8 @@ public sealed partial class ApiTests
                 ALTER TABLE "Examinations" ENABLE TRIGGER examsphere_guard_examination;
                 ALTER TABLE "ExamQuestions" ENABLE TRIGGER examsphere_guard_exam_question;
                 ALTER TABLE "Questions" ENABLE TRIGGER examsphere_guard_frozen_question;
+                ALTER TABLE "QuestionOptions" ENABLE TRIGGER examsphere_guard_question_option;
+                ALTER TABLE "QuestionOptions" ENABLE TRIGGER examsphere_check_question_options;
                 """);
             await cleanup.CommitAsync();
             await Request(HttpMethod.Delete, Questions + "/" + qid, 204, token: admin);
@@ -214,5 +219,91 @@ public sealed partial class ApiTests
         Assert.Equal(end, ExamSchedule.CalculateDeadline(end, start, int.MaxValue));
         Assert.Equal(end, ExamSchedule.CalculateDeadline(end, start, null));
         Assert.Throws<ArgumentOutOfRangeException>(() => ExamSchedule.CalculateDeadline(end, end, 1));
+    }
+
+    [Fact]
+    public async Task ActiveAttemptAutomaticFinalizationIsAtomicAndIdempotent()
+    {
+        await PrepareAsync();
+        var admin = await SignIn("Administrator");
+        var studentToken = await SignIn("Student");
+        var studentId = (await Request(HttpMethod.Get, Me, 200, token: studentToken)).GetProperty("id").GetInt64();
+        var subject = await Request(HttpMethod.Post, Subjects, 201, new { name = Guid.NewGuid().ToString() }, admin);
+        var subjectId = subject.GetProperty("id").GetInt64();
+        var question = await Request(HttpMethod.Post, Questions, 201, ValidQuestion(subjectId), admin);
+        var questionId = question.GetProperty("id").GetInt64();
+        var draft = NewDraft(subjectId);
+        var created = await Request(HttpMethod.Post, Exams, 201, draft, admin);
+        var examId = ExamId(created);
+        var examPath = Exams + "/" + examId;
+
+        try
+        {
+            await Request(HttpMethod.Put, examPath + "/questions", 200,
+                new { questionIds = new[] { questionId }, passingMarks = 1 }, admin);
+            await Request(HttpMethod.Put, examPath + "/students", 200,
+                new { studentIds = new[] { studentId } }, admin);
+            await Request(HttpMethod.Post, examPath + "/publish", 200, token: admin);
+            examClock.Now = draft.StartsAtUtc;
+            var started = await Request(HttpMethod.Post, "/api/student/exams/" + examId + "/start", 200, token: studentToken);
+            var attemptId = started.GetProperty("id").GetInt64();
+            var firstQuestion = started.GetProperty("questions")[0];
+            var optionId = firstQuestion.GetProperty("options")[0].GetProperty("id").GetInt64();
+            await Request(HttpMethod.Put, "/api/student/exams/" + examId + "/answers/" + questionId,
+                204, new { selectedOptionId = optionId }, studentToken);
+
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var attempt = await db.ExamAttempts.SingleAsync(a => a.Id == attemptId);
+                attempt.DeadlineAtUtc = examClock.Now.UtcDateTime.AddSeconds(1);
+                await db.SaveChangesAsync();
+                examClock.Now = attempt.DeadlineAtUtc;
+                var finalizer = scope.ServiceProvider.GetRequiredService<AttemptFinalizer>();
+                await finalizer.Reconcile(db.ExamAttempts.Where(a => a.Id == attemptId), CancellationToken.None);
+            }
+
+            await Request(HttpMethod.Post, "/api/student/exams/" + examId + "/submit", 204, token: studentToken);
+            await Request(HttpMethod.Put, "/api/student/exams/" + examId + "/answers/" + questionId,
+                409, new { selectedOptionId = (long?)null }, studentToken);
+            await Request(HttpMethod.Post, "/api/attempts/" + attemptId + "/activity",
+                409, new { eventType = "Copy" }, studentToken);
+
+            using (var scope = factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var attempt = await db.ExamAttempts.AsNoTracking().SingleAsync(a => a.Id == attemptId);
+                Assert.Equal(AttemptStatus.AutomaticallySubmitted, attempt.Status);
+                Assert.Single(await db.ExamResults.Where(r => r.AttemptId == attemptId).ToListAsync());
+            }
+        }
+        finally
+        {
+            using var scope = factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await using var cleanup = await db.Database.BeginTransactionAsync();
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "Examinations" DISABLE TRIGGER examsphere_guard_examination;
+                ALTER TABLE "ExamQuestions" DISABLE TRIGGER examsphere_guard_exam_question;
+                ALTER TABLE "Questions" DISABLE TRIGGER examsphere_guard_frozen_question;
+                """);
+            await db.StudentAnswers.Where(a => a.ExamId == examId).ExecuteDeleteAsync();
+            await db.ExamResults.Where(r => r.Attempt.ExamId == examId).ExecuteDeleteAsync();
+            await db.ExamActivityLogs.Where(a => a.Attempt.ExamId == examId).ExecuteDeleteAsync();
+            await db.ExamAttempts.Where(a => a.ExamId == examId).ExecuteDeleteAsync();
+            await db.ExamAssignments.Where(a => a.ExamId == examId).ExecuteDeleteAsync();
+            await db.ExamQuestions.Where(q => q.ExamId == examId).ExecuteDeleteAsync();
+            await db.Examinations.Where(e => e.Id == examId).ExecuteDeleteAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""UPDATE "Questions" SET "IsFrozen" = FALSE WHERE "Id" = {questionId}""");
+            await db.QuestionOptions.Where(o => o.QuestionId == questionId).ExecuteDeleteAsync();
+            await db.Questions.Where(q => q.Id == questionId).ExecuteDeleteAsync();
+            await db.Subjects.Where(s => s.Id == subjectId).ExecuteDeleteAsync();
+            await db.Database.ExecuteSqlRawAsync("""
+                ALTER TABLE "Examinations" ENABLE TRIGGER examsphere_guard_examination;
+                ALTER TABLE "ExamQuestions" ENABLE TRIGGER examsphere_guard_exam_question;
+                ALTER TABLE "Questions" ENABLE TRIGGER examsphere_guard_frozen_question;
+                """);
+            await cleanup.CommitAsync();
+        }
     }
 }

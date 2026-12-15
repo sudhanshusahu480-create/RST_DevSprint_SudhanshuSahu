@@ -12,15 +12,24 @@ import { Dashboard, MyExams, MyResults, ResultDetail } from './pages/student/Stu
 import Workspace from './pages/student/Workspace'
 import ResultManagementPage from './pages/results/ResultManagementPage'
 import MonitoringPage from './pages/monitoring/MonitoringPage'
+import RoleDashboardPage from './pages/dashboards/RoleDashboardPage'
 
 function AppRoutes() {
   const { user } = useAuth()
-  const home = user?.role === 'Administrator' ? '/admin/users' : user?.role === 'Student' ? '/student/dashboard' : '/profile'
+  const home = user?.role === 'Administrator' ? '/admin/dashboard'
+    : user?.role === 'Examiner' ? '/examiner/dashboard'
+    : '/student/dashboard'
   return <Routes>
     <Route path="/login" element={user ? <Navigate to={home} replace /> : <Login />} />
     <Route element={<ProtectedRoute />}>
       <Route element={<AppLayout />}>
         <Route path="/profile" element={<ProfilePage />} />
+        <Route element={<ProtectedRoute role="Administrator" />}>
+          <Route path="/admin/dashboard" element={<RoleDashboardPage role="Administrator" />} />
+        </Route>
+        <Route element={<ProtectedRoute role="Examiner" />}>
+          <Route path="/examiner/dashboard" element={<RoleDashboardPage role="Examiner" />} />
+        </Route>
         <Route element={<ProtectedRoute role="Student" />}>
           <Route path="/student/dashboard" element={<Dashboard />} />
           <Route path="/student/exams" element={<MyExams />} />

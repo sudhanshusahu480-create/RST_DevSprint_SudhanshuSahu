@@ -1447,6 +1447,39 @@
               }
             }
           ]
+        },
+        {
+          "name": "Phase 10 role dashboards",
+          "item": [
+            {
+              "name": "Administrator dashboard",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/dashboard/administrator",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              }
+            },
+            {
+              "name": "Examiner dashboard",
+              "request": {
+                "method": "GET",
+                "url": "{{apiUrl}}/api/dashboard/examiner",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    { "key": "token", "value": "{{token}}", "type": "string" }
+                  ]
+                },
+                "header": []
+              }
+            }
+          ]
         }
       ]
     }

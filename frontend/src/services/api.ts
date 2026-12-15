@@ -8,6 +8,7 @@ import type {
   StudentExam,
   ActivityEventType,
   ActivityPage,
+  RoleDashboard,
 } from '../types/student'
 
 const base = (import.meta.env.VITE_API_URL || import.meta.env.REACT_APP_API_URL || 'http://localhost:5000').replace(/\/$/, '')
@@ -100,5 +101,9 @@ export function createApi(token?: string, expired?: () => void) {
       request<void>('/attempts/' + attemptId + '/activity', 'POST', { eventType }),
     examActivity: (examId: number, query: URLSearchParams, signal: AbortSignal) =>
       request<ActivityPage>('/exams/' + examId + '/activity?' + query, 'GET', undefined, signal),
+    administratorDashboard: (signal: AbortSignal) =>
+      request<RoleDashboard>('/dashboard/administrator', 'GET', undefined, signal),
+    examinerDashboard: (signal: AbortSignal) =>
+      request<RoleDashboard>('/dashboard/examiner', 'GET', undefined, signal),
   }
 }

@@ -33,9 +33,11 @@ for (const role of ['Student', 'Examiner']) {
   test(role + ' profile and logout', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await login(page, role)
-    await expect(page).toHaveURL(role === 'Student' ? /student\/dashboard$/ : /profile$/)
+    await expect(page).toHaveURL(role === 'Student'
+      ? /student\/dashboard$/
+      : /examiner\/dashboard$/)
     if (role === 'Student') await expect(page.getByText('Your examination dashboard')).toBeVisible()
-    else await expect(page.locator('dd').getByText(role, { exact: true })).toBeVisible()
+    else await expect(page.getByRole('heading', { name: 'Examiner dashboard' })).toBeVisible()
     await checkWidth(page)
     await page.getByLabel('Toggle navigation').click()
     await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0)
@@ -47,6 +49,9 @@ for (const role of ['Student', 'Examiner']) {
 
 test('live directory and account lifecycle', async ({ page }) => {
   await login(page, 'Administrator')
+  await expect(page).toHaveURL(/admin\/dashboard$/)
+  await expect(page.getByRole('heading', { name: 'Administrator dashboard' })).toBeVisible()
+  await page.getByRole('link', { name: 'Users', exact: true }).click()
   await expect(page).toHaveURL(/admin\/users$/)
   await expect(page.getByLabel('Loading users')).toBeVisible()
   await expect(page.getByRole('table')).toBeVisible()

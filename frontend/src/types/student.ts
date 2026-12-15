@@ -33,3 +33,19 @@ export interface ActivityPage {
     copyEvents: number; pasteEvents: number; contextMenuEvents: number
   }
 }
+
+export interface RoleDashboard {
+  totalStudents: number; totalExaminers: number; totalSubjects: number; assignedSubjects: number
+  totalExaminations: number; upcomingExaminations: number; activeExaminations: number
+  completedExaminations: number; assignedStudents: number; participation: number
+  submittedAttempts: number; pendingAttempts: number; publishedResults: number
+  unpublishedResults: number; passedResults: number; failedResults: number
+  monitoringEvents: number
+  recentExaminations: {
+    id: number; title: string; subject: string; status: string
+    startsAtUtc: string; endsAtUtc: string; assignments: number; submittedAttempts: number
+  }[]
+  recentActivity: {
+    id: number; studentName: string; examTitle: string; eventType: string; recordedAtUtc: string
+  }[]
+}

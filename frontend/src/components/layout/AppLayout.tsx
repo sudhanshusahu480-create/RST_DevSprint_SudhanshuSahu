@@ -29,6 +29,8 @@ export default function AppLayout() {
     </header>
     <aside id="navigation" className={open ? 'open' : ''}>
       <nav onClick={() => setOpen(false)}>
+        {user.role === 'Administrator' && <NavLink to="/admin/dashboard"><Layers />Dashboard</NavLink>}
+        {user.role === 'Examiner' && <NavLink to="/examiner/dashboard"><Layers />Dashboard</NavLink>}
         {user.role === 'Student' && <>
           <NavLink to="/student/dashboard"><Layers />Dashboard</NavLink>
           <NavLink to="/student/exams"><CalendarDays />My Examinations</NavLink>
