@@ -7,7 +7,7 @@ Online Examination and Monitoring System for RST DevSprint.
 - ASP.NET Core Web API (.NET 10)
 - React + TypeScript + Vite 6.4.6
 - PostgreSQL 18.7
-- Entity Framework Core (planned)
+- Entity Framework Core 10 with Npgsql
 - JWT Authentication (planned)
 - Swagger and Postman
 - Git and GitHub
