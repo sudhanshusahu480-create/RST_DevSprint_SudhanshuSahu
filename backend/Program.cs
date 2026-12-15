@@ -50,6 +50,14 @@ services.AddScoped<IAuthService, AuthService>();
 services.AddScoped<IUserService, UserService>();
 services.AddHttpContextAccessor();
 services.AddScoped<QuestionBankService>();
+services.AddScoped<ExamService>();
+services.AddScoped<StudentPortal>();
+services.AddScoped<AttemptGate>();
+services.AddScoped<AttemptFinalizer>();
+services.AddScoped<ResultService>();
+services.AddScoped<MonitoringService>();
+services.AddHostedService<ExpiryWorker>();
+services.AddSingleton(TimeProvider.System);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Authentication", LogLevel.None);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
@@ -60,6 +68,8 @@ services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<UserRole>(allowIntegerValues: false));
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<QuestionDifficulty>(allowIntegerValues: false));
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ExamLifecycle>(allowIntegerValues: false));
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter<ExamActivityType>(allowIntegerValues: false));
 }).ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = context =>
     new BadRequestObjectResult(new ProblemDetails
     {
@@ -106,6 +116,7 @@ services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
     options.AddPolicy("ManageUsers", policy => policy.RequireRole(nameof(UserRole.Administrator)));
     options.AddPolicy("ManageQuestionBank", policy => policy.RequireRole(nameof(UserRole.Administrator), nameof(UserRole.Examiner)));
+    options.AddPolicy("ManageExams", policy => policy.RequireRole(nameof(UserRole.Administrator), nameof(UserRole.Examiner)));
 });
 services.AddRateLimiter(options =>
 {

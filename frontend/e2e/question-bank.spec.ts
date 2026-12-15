@@ -57,11 +57,11 @@ test('administrator manages a subject and its questions', async ({ page }) => {
 
 test('student cannot open question management routes', async ({ page }) => {
   await signIn(page, 'Student')
-  await expect(page).toHaveURL(/profile$/)
+  await expect(page).toHaveURL(/student\/dashboard$/)
   await expect(page.getByRole('link', { name: 'Question Bank' })).toHaveCount(0)
   await page.evaluate(() => {
     window.history.pushState(null, '', '/questions')
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
-  await expect(page).toHaveURL(/profile$/)
+  await expect(page).toHaveURL(/student\/dashboard$/)
 })

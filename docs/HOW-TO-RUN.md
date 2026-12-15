@@ -30,7 +30,7 @@ Open http://localhost:5173 and http://localhost:5000/swagger. Verify http://loca
 
 ## Verify
 
-Use a dedicated disposable local database named `examsphere_phase4_test`. The runner derives the connection from the backend's local secret and overrides the database. Create this database first with your PostgreSQL management tool if the migration role lacks database creation rights. The backend suite deletes all users in this test database before lifecycle tests. Run the suites sequentially. The browser suite uses installed Chrome and starts isolated servers on ports 5001 and 5174.
+Use disposable local databases named `examsphere_phase4_test` for backend tests and `examsphere_browser_test` for Chrome tests. The runner derives the connection from the backend's local secret and overrides the database name. Create these databases first with your PostgreSQL management tool if the migration role lacks database creation rights. The backend suite clears its test users before lifecycle tests. The browser suite uses installed Chrome and starts isolated servers on ports 5001 and 5174.
 
 ```powershell
 dotnet build
@@ -46,3 +46,11 @@ npm.cmd --prefix frontend audit
 Substitute the PostgreSQL role in the psql command. Use the psql prompt for credentials. The PowerShell runner invokes dotnet test with the isolated connection in the child environment. Browser tests create disposable accounts and leave them in the test database.
 
 For a manual check, sign in with each role. Confirm the administrator reaches Users and the other roles reach My profile. Try opening /admin/users as a student. Check sign-out, refresh, keyboard focus, narrow viewport navigation and password visibility. On a test instance, create a student, filter by email, edit the name, deactivate and reactivate the account. Try changing the only administrator's role and confirm the conflict message. See [the API guide](API-DOCUMENTATION.md) for Postman instructions.
+
+## Manual student and monitoring check
+
+1. Start the backend and frontend. Sign in as a student. Confirm `/student/dashboard` opens and shows real zero or assigned-examination data.
+2. Open My Examinations and start an assigned active published examination. Confirm the workspace retains the original deadline after refresh or re-login.
+3. Select answers, clear an answer and submit. Confirm saved answers, submission acknowledgement and hidden unpublished result behavior.
+4. In an active workspace, allow a tab switch, window blur, fullscreen exit, copy, paste or context-menu event. Confirm a non-blocking warning appears and submission remains available.
+5. Sign in as the owner examiner or administrator and open Monitoring. Select an examination and review actual event counts and timestamps. Treat every event as requiring human review.

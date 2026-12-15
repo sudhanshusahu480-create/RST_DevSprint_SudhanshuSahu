@@ -42,3 +42,19 @@ Guidance used for review includes [Microsoft JWT bearer validation](https://lear
 Administrators manage all subjects and questions. Examiners read assigned subjects and manage only questions belonging to those subjects. Assignment changes are administrator-only and take effect on subsequent requests without token renewal. Student and anonymous callers are excluded from answer-bearing endpoints. For examiner requests, out-of-scope detail and mutation targets return 404. New subject grants require an active Examiner account. Account status and role checks still apply to every protected request. Correctness flags belong exclusively to the management DTOs. Future examination delivery needs a separate response contract without those flags.
 
 The Phase 5 suite exercises assignment removal, scoped detail and mutations, student denial, database rollback and published immutability on the isolated PostgreSQL database.
+
+## Phase 6 examination boundaries
+
+The API checks both ownership and subject authorization for examiners. Sharing a subject grant does not expose a colleague's examination. The same scope applies to reads, review, selection, assignment, publication and deletion. Lookup endpoints require the same management role and a subject grant. Students and anonymous users cannot reach these endpoints. Student lookup returns name, ID and email to authorized managers for selection.
+
+Only submitted draft fields are bound. The API calculates marks and controls ownership, publication and time. Validation rechecks the caller's current account version, role and activity under the shared write lock. Publication rechecks assignment eligibility, selected questions and server time in that transaction. Responses expose no answer options or keys. Draft-only writes fail after publication. Database operators can still bypass application-only assignment rules with direct database writes and should use the application workflows.
+
+## Phase 7 and 8 attempt boundaries
+
+Student attempt routes require the Student role and the bearer handler's active account and SecurityVersion checks. The portal verifies the student's assignment on every operation. The assignment lock prevents concurrent duplicate start, answer and finalization writes. Foreign keys prevent answers from mixing attempts, examinations, questions and options, while deadline checks prevent mutations after expiry.
+
+Only the server creates ExamResult scores. It reads published exam-question marks and option correctness and never accepts awarded marks or pass state from the client. Result visibility filters by student ownership or examiner/administrator scope. Unpublished marks remain unavailable to students.
+
+## Phase 9 monitoring boundaries
+
+Students may record events only for their own active attempt before the server deadline. Event type values are allowlisted and warning text is bounded. The API does not accept student, examiner or examination ownership fields. Examiner log reads require current ownership and subject authorization; administrators are global. Browser copy/paste handling records only event metadata, never clipboard content.

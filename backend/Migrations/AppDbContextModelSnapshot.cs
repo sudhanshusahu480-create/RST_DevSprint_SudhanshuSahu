@@ -152,12 +152,18 @@ namespace backend.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<int?>("AnsweredQuestions")
+                        .HasColumnType("integer");
+
                     b.Property<long>("AttemptId")
                         .HasColumnType("bigint");
 
                     b.Property<decimal>("AwardedMarks")
-                        .HasPrecision(12, 2)
-                        .HasColumnType("numeric(12,2)");
+                        .HasPrecision(22, 2)
+                        .HasColumnType("numeric(22,2)");
+
+                    b.Property<int?>("CorrectAnswers")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("EvaluatedAtUtc")
                         .ValueGeneratedOnAdd()
@@ -184,6 +190,9 @@ namespace backend.Migrations
                     b.Property<decimal>("TotalMarks")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
+
+                    b.Property<int?>("TotalQuestions")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

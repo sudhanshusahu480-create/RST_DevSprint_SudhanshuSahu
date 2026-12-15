@@ -6,7 +6,7 @@ $path = Join-Path $env:APPDATA ('Microsoft/UserSecrets/' + $project.Project.Prop
 $connection = [System.Data.Common.DbConnectionStringBuilder]::new()
 [System.Data.Common.DbConnectionStringBuilder].GetProperty('ConnectionString').SetValue($connection, (Get-Content $path -Raw | ConvertFrom-Json).'ConnectionStrings:DefaultConnection')
 if ($connection['Host'] -notin @('localhost','127.0.0.1','::1')) { throw 'Local PostgreSQL required.' }
-$connection['Database'] = 'examsphere_phase4_test'
+$connection['Database'] = if ($Browser) { 'examsphere_browser_test' } else { 'examsphere_phase4_test' }
 $env:DATABASE_CONNECTION_STRING = $connection.ToString()
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:SeedDemo = 'false'

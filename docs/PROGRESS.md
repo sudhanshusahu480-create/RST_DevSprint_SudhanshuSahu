@@ -1,7 +1,7 @@
 # ExamSphere - Project Progress
 
 ## Current Checkpoint
-Phase 5 implemented on 15 December 2026. Awaiting owner review before Phase 6.
+Phase 6 implemented on 15 December 2026. Awaiting owner review before Phase 7.
 
 ## Completed
 - Phase 0: Development environment setup
@@ -24,12 +24,12 @@ Phase 5 implemented on 15 December 2026. Awaiting owner review before Phase 6.
 - Role-aware React layout, account directory, session handling and browser regression tests
 
 - Phase 5: Subject and question bank
+- Phase 6: Examination drafts, scheduling, assignments and publication
 
 ## Pending
-- Phase 6: Examination management
-- Phase 7: Student examination portal
-- Phase 8: Automatic finalization and results
-- Phase 9: Browser activity monitoring
+- Phase 7: Student examination portal — implemented and browser/dashboard smoke verified
+- Phase 8: Automatic finalization and results — implemented; isolated and browser regression coverage passed
+- Phase 9: Browser activity monitoring — implemented; isolated API/UI verification pending expanded attempt fixtures
 - Phase 10: Role-based dashboards
 - Phase 11: Final testing and submission
 

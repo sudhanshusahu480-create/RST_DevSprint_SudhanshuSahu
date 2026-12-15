@@ -34,6 +34,7 @@ public sealed partial class ApiTests : IDisposable
             builder.UseSetting("DATABASE_CONNECTION_STRING", connection);
             builder.UseSetting("JWT_SECRET", Convert.ToBase64String(key));
             builder.UseSetting("SeedDemo", "false");
+            builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(examClock));
         });
         client = factory.CreateClient();
     }
@@ -188,6 +189,21 @@ public sealed partial class ApiTests : IDisposable
         var body = await failure.Content.ReadAsStringAsync();
         Assert.Contains("correlationId", body);
         Assert.False(body.Contains(password) || body.Contains("Exception") || body.Contains("invalid-configuration"));
+    }
+
+    [Fact]
+    public async Task EmptyStudentDashboardReturnsValidZeroState()
+    {
+        await PrepareAsync();
+        var student = await SignIn("Student");
+        var dashboard = await Request(HttpMethod.Get, "/api/student/dashboard", 200, token: student);
+        Assert.Equal(0, dashboard.GetProperty("total").GetInt32());
+        Assert.Equal(0, dashboard.GetProperty("available").GetInt32());
+        Assert.Equal(0, dashboard.GetProperty("upcoming").GetInt32());
+        Assert.Equal(0, dashboard.GetProperty("completed").GetInt32());
+        Assert.True(dashboard.TryGetProperty("averageScore", out var average) && average.ValueKind == JsonValueKind.Null);
+        Assert.Equal(0, dashboard.GetProperty("activity").GetArrayLength());
+        Assert.Equal(0, dashboard.GetProperty("recentResults").GetArrayLength());
     }
 
     [Fact]

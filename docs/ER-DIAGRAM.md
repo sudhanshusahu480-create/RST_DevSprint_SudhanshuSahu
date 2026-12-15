@@ -65,3 +65,7 @@ The table names match PostgreSQL. IDs are `bigint`. An `Id` primary key uses gen
 Subjects gains a generated NormalizedName using PostgreSQL `lower(btrim("Name"))`, with a unique index. SubjectExaminers joins Subjects and Users by composite primary key (SubjectId, ExaminerId). Subject deletion cascades only its access grants. The examiner foreign key restricts user deletion. Existing assignments are never inferred from exams.
 
 Deferred triggers on new questions and option writes require four distinct options and one correct option at transaction commit. Existing option-position, one-correct and publication constraints continue to apply. The migration does not rewrite legacy questions. They are checked when their options are changed.
+
+## Phase 9 monitoring
+
+`ExamActivityLogs` links to `ExamAttempts`. It stores only event type, server UTC timestamp and bounded warning text. Student, exam and other ownership data is derived from the attempt relationship. No Phase 9 migration was required.

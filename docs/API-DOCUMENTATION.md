@@ -60,3 +60,62 @@ Question bodies accept subjectId, prompt (1–4,000 characters), difficulty (Eas
 Both lists accept search (maximum 150 characters), page (1–1,000,000), and pageSize (1–100, default 10). Subjects search by name. Questions search by prompt and accept subjectId and difficulty filters. Lists return items, total, page and pageSize. Invalid input returns 400. Duplicate subject names, references blocking deletion, frozen content and conflicting writes return 409. Missing authentication returns 401.
 
 In Postman, sign in as an administrator and set subjectName to a unique disposable name. The Phase 5 folder captures subjectId and questionId from successful creates and includes duplicate, invalid-option, referenced deletion and anonymous requests.
+
+## Phase 6 examination management
+
+All routes require an active administrator or examiner session. Administrators have global access. Examiners need both ownership of an existing exam and a current grant for its subject. Creating an exam assigns ownership to the caller. The API returns 404 for an out-of-scope exam and 403 for authenticated students. The management API includes no correct-answer flags or option content.
+
+| Method | Route under /api/exams | Request and success |
+| --- | --- | --- |
+| GET | / | Search title with search and filter with subjectId and status. A 200 includes items, total, page, pageSize and serverTimeUtc. |
+| GET | /{id}, /{id}/review | A 200 includes the exam summary, description, instructions, duration, marking, selected questions, students, publicationIssues and serverTimeUtc. |
+| POST | / | Create a draft. Returns 201, its details and a Location header. |
+| PUT | /{id} | Replace the draft details and selections. Returns 200 with the updated review. |
+| DELETE | /{id} | Delete a draft and its selections. Returns 204. |
+| GET | /question-choices | Required subjectId, optional search and difficulty. Returns a page of eligible question IDs, prompts, difficulty and marks. |
+| GET | /eligible-students | Required subjectId and optional search over student name or email. Returns a page of active student IDs, names and emails. |
+| PUT | /{id}/questions | Replace the ordered questionIds and passingMarks. An omitted ID is removed. Returns 200 with the updated review. |
+| PUT | /{id}/students | Replace studentIds. An omitted ID is removed. Returns 200 with the updated review. |
+| POST | /{id}/publish | Publish a valid saved draft. Returns 200 with the published review. |
+
+Lists use the existing page and pageSize parameters. Page sizes range from 1 to 100 and default to 10. Search is at most 150 characters. Draft fields are title (required, at most 200), description (at most 2,000), instructions (at most 4,000), subjectId, startsAtUtc, endsAtUtc, optional durationMinutes, passingMarks, unansweredQuestionMarks, questionIds (up to 500) and studentIds (up to 2,000). Send UTC timestamps with a Z suffix. Marks are decimal values with up to two fractional digits. Unanswered marks default to zero, may be negative, and cannot exceed the smallest selected question value. The server calculates totalMarks. Input containing totalMarks, ownerId or publication fields is rejected.
+
+An empty draft can be saved with no questions or students and zero passing marks. Publication requires at least one valid question, at least one assigned student, all assignments still eligible, and an end time in the future. Invalid input returns 400. Incomplete, already published or otherwise conflicting operations return 409. A successful publication is permanent. An unauthenticated call returns 401.
+
+## Phase 7 and 8 student attempts and results
+
+The following routes require an active signed-in Student session.
+
+| Method and route | Success |
+| --- | --- |
+| GET /api/student/dashboard | Real assigned, available, upcoming, completed and published-result data |
+| GET /api/student/exams | Assigned published examinations with attempt-derived status |
+| POST /api/student/exams/{id}/start | Creates or resumes the single eligible attempt |
+| GET /api/student/exams/{id}/attempt | Resumes the attempt and saved answers with the original deadline |
+| PUT /api/student/exams/{id}/answers/{questionId} | Persists or clears a selected option |
+| POST /api/student/exams/{id}/submit | Finalizes and scores the attempt |
+| GET /api/student/results | Paginated published results owned by the student |
+| GET /api/student/results/{id} | One published result owned by the student |
+
+Management result routes require Administrator or Examiner authorization. Examiners receive only examinations they own and are currently authorized to manage.
+
+| Method and route | Success |
+| --- | --- |
+| GET /api/results | Paginated authorized results |
+| GET /api/exams/{examId}/results | Paginated authorized results for one examination |
+| GET /api/results/{id} | One authorized result |
+| POST /api/results/{id}/publish | Publishes one authorized result |
+
+Answer mutations reject cross-student access, unassigned or unpublished examinations, invalid questions/options, completed attempts and mutations at or after the attempt deadline. Repeated submission is idempotent. Unpublished results are never included in student responses.
+
+## Phase 9 browser activity monitoring
+
+| Method and route | Authorization | Success |
+| --- | --- | --- |
+| POST /api/attempts/{attemptId}/activity | Student | Records one bounded, allowlisted event for the student's active attempt |
+| GET /api/exams/{examId}/activity | Administrator or authorized Examiner | Paginated activity and summary counts for the examination |
+| GET /api/attempts/{attemptId}/activity | Administrator or authorized Examiner | Paginated activity for one authorized attempt |
+
+Event values are `TabSwitch`, `WindowBlur`, `FullscreenExit`, `Copy`, `Paste`, and `ContextMenu`. Cross-student, expired and finalized writes are rejected. Repeated identical events are deduplicated inside a two-second window. Monitoring does not expose clipboard content or calculate punishment.
+
+Lifecycle status is Draft while unpublished. For published exams, Upcoming means server time is before start, Active covers the start instant up to the end instant, and Completed starts at end.

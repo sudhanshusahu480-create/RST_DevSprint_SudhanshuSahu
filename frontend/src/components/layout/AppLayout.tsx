@@ -1,4 +1,4 @@
-import { BookOpen, Layers, LogOut, Menu, Users, UserRound, X } from 'lucide-react'
+import { BookOpen, CalendarDays, Layers, LogOut, Menu, Users, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/Auth'
@@ -29,10 +29,18 @@ export default function AppLayout() {
     </header>
     <aside id="navigation" className={open ? 'open' : ''}>
       <nav onClick={() => setOpen(false)}>
+        {user.role === 'Student' && <>
+          <NavLink to="/student/dashboard"><Layers />Dashboard</NavLink>
+          <NavLink to="/student/exams"><CalendarDays />My Examinations</NavLink>
+          <NavLink to="/student/results"><BookOpen />My Results</NavLink>
+        </>}
         {user.role === 'Administrator' && <NavLink to="/admin/users"><Users />Users</NavLink>}
         {user.role !== 'Student' && <>
           <NavLink to="/subjects"><Layers />Subjects</NavLink>
           <NavLink to="/questions"><BookOpen />Question Bank</NavLink>
+          <NavLink to="/exams"><CalendarDays />Examinations</NavLink>
+          <NavLink to="/results"><BookOpen />Results</NavLink>
+          <NavLink to="/monitoring"><BookOpen />Monitoring</NavLink>
         </>}
         <NavLink to="/profile"><UserRound />My profile</NavLink>
       </nav>

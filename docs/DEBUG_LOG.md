@@ -38,3 +38,26 @@ PostgreSQL reported SQLSTATE `23001` when a referenced assignment was deleted. T
 - Changing the correct answer uses two writes inside one transaction to satisfy the immediate unique index while the deferred trigger checks the final set.
 - Main database preflight found zero duplicate normalized subject names and zero questions with invalid option sets. The additive migration applied successfully.
 - The existing CORS policy allowed the Phase 4 methods. Phase 5 adds DELETE to the same trusted-origin policy, with a preflight regression check.
+
+## Phase 6 verification notes
+
+- The existing schema and publication triggers supported Phase 6 without a migration.
+- The browser test runner uses a separate disposable examsphere_browser_test database. Published browser fixtures retain their foreign keys and cannot interfere with the xUnit database cleanup.
+- Shared pagination controls are explicit non-submit buttons so that paging through exam choices cannot submit the draft form.
+
+## Phase 7 and 8 recovery verification
+
+- The first frontend build after the interruption failed because student API methods and routes were not exposed. The missing methods, types and routes were connected to the existing backend contracts without replacing prior pages.
+- The release backend build passed with zero warnings and errors. EF Core reported no pending model changes after migration 20261215102446_AttemptScoreSummary.
+- The frontend release build passed. ESLint passed with one Fast Refresh warning in StudentPages.
+- The dedicated isolated test runner passed 12 xUnit tests.
+- NuGet and npm audits reported no known vulnerabilities.
+- Student attempt end-to-end, browser timer recovery and background-worker restart tests remain pending.
+
+## BUG-004 - Student dashboard HTTP 500
+
+- Symptom: student login succeeded, while `/api/student/dashboard` returned HTTP 500.
+- Root cause: the development `examsphere` database had not applied migration `20261215102446_AttemptScoreSummary`; `ExamResults` lacked `TotalQuestions`, `AnsweredQuestions` and `CorrectAnswers`.
+- Failing operation: `ResultService.View` and dashboard result queries generated EF SQL for columns absent from the actual schema.
+- Resolution: validated migration on `examsphere_phase4_test`, added an empty-dashboard regression, obtained owner approval, applied migration to `examsphere`, restarted backend and verified HTTP 200.
+- Verification: 13 isolated xUnit tests passed; 7 isolated Chrome/Playwright tests passed; no Fast Refresh lint warning remained.

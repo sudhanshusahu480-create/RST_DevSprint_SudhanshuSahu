@@ -59,4 +59,67 @@ The last browser run verified question and subject deletion after the CORS polic
 4. Try deleting the subject while its question exists. Expect a conflict. Delete the question, then the unreferenced subject.
 5. Sign in as the assigned examiner and verify that only assigned subjects and questions are listed. Sign in as a student and verify that neither management link appears. The API suite verifies that direct requests are denied.
 
-Phase 6 is pending owner review. See [API contracts](API-DOCUMENTATION.md), [security](SECURITY.md) and [database design](ER-DIAGRAM.md).
+Phase 5 details remain in [API contracts](API-DOCUMENTATION.md), [security](SECURITY.md) and [database design](ER-DIAGRAM.md).
+
+## Phase 6 checkpoint
+
+Implemented on feature/exams. The API supports draft CRUD, question and student selection, eligible lookup, review and transactional publication. The React editor groups details, questions, marking, schedule, students and review. Status badges come from the server. Times are displayed in the browser timezone. Draft writes take marks from the bank and save them with the selection. Publication validates that saved configuration and the current eligibility of assigned students before locking it.
+
+An examiner must own the exam and hold the current subject grant. Administrators have global access. Student callers receive 403 from the management API. No exam response contains answer options or correctness flags. The existing database schema and freeze triggers are unchanged. The application enforces eligibility and protects published assignments through its write workflow. This phase adds no migration.
+
+### Executed evidence
+
+| Check | Result |
+| --- | --- |
+| `dotnet build -c Release --no-restore` | Passed with zero warnings and errors |
+| xUnit, using the Release test runner | 12 passed, including ownership, invalid inputs, publication races and server-time boundaries |
+| Phase 3 PostgreSQL integrity script | 27 passed in the isolated database |
+| Chrome Playwright, using the Release browser runner | Seven passed, including creating and publishing an exam through the UI at mobile width |
+| `npm run build` and `npm run lint` | Passed |
+| Transitive NuGet audit and npm audit | Zero known vulnerabilities reported |
+| Postman collection and environment | JSON parsed. Execution in Postman remains unverified. |
+
+### Manual verification
+
+1. Use a disposable local database for publication smoke tests. Configure its connection privately in the backend process, apply the existing migrations with `dotnet ef database update --project backend -- --environment Development`, and initialize local demo users if needed with `dotnet run --project backend -- --SeedDemo=true`.
+2. Start `dotnet run --project backend --launch-profile http` and `npm.cmd --prefix frontend run dev` in separate terminals. Open `http://localhost:5173` and sign in as Administrator.
+3. Create a subject and grant an examiner access. Create a question under that subject with four different options and one correct answer. Open Examinations, choose Create examination and select that subject.
+4. Select the question and an active student. Enter passing marks within the calculated total, a start before a future end, and an optional positive duration. Save the draft. Review the scheduled timezone, marks and selected students.
+5. Choose Publish examination and confirm. For a future start the badge reads Upcoming. Verify the published view has no edit or delete actions. Refresh after a schedule boundary to load the current server-derived status.
+6. Sign in as the examiner. On the shared subject, create and open the examiner's own draft. Verify the administrator's exam is absent. Sign in as student and verify the Examinations management link is absent.
+
+The browser runner uses examsphere_browser_test and keeps published fixtures there. The xUnit suite uses examsphere_phase4_test. The exam list and review show a status snapshot from the latest API request. Student exam delivery and attempt execution are deferred to Phase 7, pending approval.
+
+## Phase 7 and 8 recovery checkpoint
+
+The interrupted feature/exams work is preserved on branch feature/exams. The student portal now has dashboard, assigned-examination, workspace and published-results routes. The backend has assignment-gated attempt start/resume, server-calculated deadlines, answer persistence and manual or automatic finalization.
+
+Answer changes require an active attempt owned by the authenticated student, a deadline before the answer is saved, and a question/option pair belonging to the examination. Attempts are serialized through the exam assignment row; repeated start calls resume the existing attempt, and answer and submission writes cannot change a finalized attempt.
+
+Expired attempts are reconciled by a scoped ASP.NET Core BackgroundService every five seconds and after restart through the reconcile scope. Manual submission and expiry share AttemptFinalizer and create one result in the same transaction as attempt submission. Scoring uses immutable published exam-question marks and option correctness. Unanswered questions use the configured unpublished-exam unanswered mark.
+
+The migration 20261215102446_AttemptScoreSummary adds nullable attempt score summary fields and increases AwardedMarks precision. EF Core reported no pending model changes after the migration.
+
+Verified on 15 December 2026:
+
+| Check | Result |
+| --- | --- |
+| Release backend build | Passed, zero warnings and errors |
+| Frontend build | Passed |
+| Frontend lint | Passed with one existing Fast Refresh warning in StudentPages |
+| Dedicated isolated xUnit suite | 12 passed, zero failed |
+| EF pending model check | No pending model changes |
+| NuGet vulnerability audit | No vulnerable packages |
+| npm audit | Zero vulnerabilities |
+
+The direct dotnet test command requires DATABASE_CONNECTION_STRING to target the dedicated test database and fails safely otherwise. The dedicated Run-Phase4.ps1 runner supplies that isolated database and passed 12 tests. Student attempt, answer, expiry and browser recovery tests remain to be executed against disposable data.
+
+## Dashboard root-cause recovery
+
+Live reproduction showed `POST /api/auth/login` returning 200 and `GET /api/student/dashboard` returning 500. The development database was `examsphere`, but it contained only migrations through 20261215093715 and was missing the existing `20261215102446_AttemptScoreSummary` migration. EF model properties `TotalQuestions`, `AnsweredQuestions` and `CorrectAnswers` therefore referenced nonexistent columns.
+
+The migration was first validated on `examsphere_phase4_test`, where the empty-dashboard regression passed. With owner approval, 20261215102446 was applied to `examsphere`. Verification confirmed migration history and all three columns. The live dashboard now returns HTTP 200 with real zero values for an empty student account.
+
+## Phase 9 checkpoint
+
+The existing `ExamActivityLogs` table is reused without a new migration. Student attempt events are accepted only for the authenticated active attempt before its deadline. Browser events are deduplicated within a two-second window. Management routes require administrator or authorized examiner scope. The React workspace records visibility, blur, fullscreen, copy, paste and context-menu events and removes listeners on unmount or finalization. The monitoring page shows server-side summary counts and paginated records.

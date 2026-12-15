@@ -34,3 +34,21 @@ An application-level transaction lock in PostgreSQL coordinates role and activat
 SubjectsController and QuestionsController use the scoped QuestionBankService and project explicit DTOs. The service filters by assigned subjects before querying examiner-visible questions. The catalog and account services use the same transaction lock for writes so grants and account role changes have a consistent order. Question changes also lock their row before checking the published flag, coordinating with Phase 3 publication.
 
 An immediate filtered index permits at most one correct option. Editing clears the previous correct flag before writing the replacement in the same transaction. Deferred constraint triggers verify the final set at commit. A failed write rolls back the question and all option changes together. The database also enforces subject-name uniqueness using a generated normalized value. Subject deletes rely on foreign keys to preserve referenced questions and exams.
+
+## Phase 6 exams and scheduling
+
+ExamsController uses ExamService. The service projects question choices without loading answer content into the response. A draft write snapshots selected question marks and computes its total on the server. Publication validates the saved total and the current option counts, checks assigned users, and freezes the examination and question content through the existing PostgreSQL guards. No migration was needed.
+
+Exam writes share the advisory transaction lock used by account and catalog workflows. Established exam rows are also locked during mutations. This orders grant changes, eligibility changes and question edits with publication. A repeated publish encounters the published state and returns 409. Exam review uses a repeatable-read transaction for a coherent snapshot across its queries. Raw database writers remain subject to existing database triggers and must use the application workflow for student assignment eligibility and immutability.
+
+TimeProvider supplies authoritative UTC timestamps. The browser converts schedule inputs to UTC, displays schedules in the user's timezone and renders the status returned by the server. The deadline helper returns the earlier of the scheduled end and attempt start plus duration, or scheduled end alone when duration is absent. No attempt workflow uses the helper in this phase.
+
+## Phase 7 and 8 attempts
+
+StudentPortal validates assignment, published status and schedule before creating an attempt. AttemptGate serializes start, answer, submit and reconciliation operations with a PostgreSQL lock on the exam assignment row. StudentAnswer uses alternate keys tying it to the same attempt, exam and question, and validates the selected option through foreign keys.
+
+AttemptFinalizer is the shared manual and automatic scoring workflow. It creates one ExamResult per attempt inside the assignment transaction and derives correctness from immutable published question options. ExpiryWorker runs reconciliation every five seconds in a bounded scoped batch; failures are logged and retried. ResultService reconciles due attempts before result lists and exposes only published results to students.
+
+## Phase 9 monitoring
+
+MonitoringService derives the student and attempt from authenticated identity and server database state. Activity writes verify active ownership and the authoritative deadline inside the application workflow. Management list queries reuse examiner ownership and subject-grant scope. Existing `ExamActivityLogs` relationships and indexes support recording and retrieval; no Phase 9 schema migration is required.

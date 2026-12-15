@@ -33,8 +33,9 @@ for (const role of ['Student', 'Examiner']) {
   test(role + ' profile and logout', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 })
     await login(page, role)
-    await expect(page).toHaveURL(/profile$/)
-    await expect(page.locator('dd').getByText(role, { exact: true })).toBeVisible()
+    await expect(page).toHaveURL(role === 'Student' ? /student\/dashboard$/ : /profile$/)
+    if (role === 'Student') await expect(page.getByText('Your examination dashboard')).toBeVisible()
+    else await expect(page.locator('dd').getByText(role, { exact: true })).toBeVisible()
     await checkWidth(page)
     await page.getByLabel('Toggle navigation').click()
     await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0)

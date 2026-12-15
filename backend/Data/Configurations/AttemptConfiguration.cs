@@ -62,7 +62,7 @@ public sealed class ExamResultConfiguration : IEntityTypeConfiguration<ExamResul
                 """);
         });
 
-        builder.Property(result => result.AwardedMarks).HasPrecision(12, 2);
+        builder.Property(result => result.AwardedMarks).HasPrecision(22, 2);
         builder.Property(result => result.TotalMarks).HasPrecision(12, 2);
         builder.Property(result => result.PassingMarks).HasPrecision(12, 2);
         builder.Property(result => result.Percentage).HasPrecision(18, 4);
