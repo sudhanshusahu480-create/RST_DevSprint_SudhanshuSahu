@@ -112,7 +112,7 @@ namespace backend.Migrations
                         {
                             t.HasCheckConstraint("CK_ExamAttempts_Deadline", "\"DeadlineAtUtc\" > \"StartedAtUtc\"");
 
-                            t.HasCheckConstraint("CK_ExamAttempts_Submission", "(\"Status\" = 0 AND \"SubmittedAtUtc\" IS NULL)\nOR (\"Status\" IN (1, 2) AND \"SubmittedAtUtc\" IS NOT NULL AND \"SubmittedAtUtc\" >= \"StartedAtUtc\")");
+                            t.HasCheckConstraint("CK_ExamAttempts_Submission", "(\"Status\" = 0 AND \"SubmittedAtUtc\" IS NULL)\r\nOR (\"Status\" IN (1, 2) AND \"SubmittedAtUtc\" IS NOT NULL AND \"SubmittedAtUtc\" >= \"StartedAtUtc\")");
                         });
                 });
 
@@ -192,9 +192,9 @@ namespace backend.Migrations
 
                     b.ToTable("ExamResults", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ExamResults_Marks", "\"TotalMarks\" > 0 AND \"TotalMarks\" <> 'NaN'::numeric\nAND \"PassingMarks\" BETWEEN 0 AND \"TotalMarks\"\nAND \"AwardedMarks\" <= \"TotalMarks\" AND \"Percentage\" <= 100\nAND \"Passed\" = (\"AwardedMarks\" >= \"PassingMarks\")");
+                            t.HasCheckConstraint("CK_ExamResults_Marks", "\"TotalMarks\" > 0 AND \"TotalMarks\" <> 'NaN'::numeric\r\nAND \"PassingMarks\" BETWEEN 0 AND \"TotalMarks\"\r\nAND \"AwardedMarks\" <= \"TotalMarks\" AND \"Percentage\" <= 100\r\nAND \"Passed\" = (\"AwardedMarks\" >= \"PassingMarks\")");
 
-                            t.HasCheckConstraint("CK_ExamResults_Publication", "(\"PublicationStatus\" = 0 AND \"PublishedAtUtc\" IS NULL)\nOR (\"PublicationStatus\" = 1 AND \"PublishedAtUtc\" IS NOT NULL AND \"PublishedAtUtc\" >= \"EvaluatedAtUtc\")");
+                            t.HasCheckConstraint("CK_ExamResults_Publication", "(\"PublicationStatus\" = 0 AND \"PublishedAtUtc\" IS NULL)\r\nOR (\"PublicationStatus\" = 1 AND \"PublishedAtUtc\" IS NOT NULL AND \"PublishedAtUtc\" >= \"EvaluatedAtUtc\")");
                         });
                 });
 
@@ -269,9 +269,9 @@ namespace backend.Migrations
 
                     b.ToTable("Examinations", null, t =>
                         {
-                            t.HasCheckConstraint("CK_Examinations_Marks", "\"TotalMarks\" >= 0 AND \"TotalMarks\" <> 'NaN'::numeric\nAND \"PassingMarks\" BETWEEN 0 AND \"TotalMarks\"\nAND \"UnansweredQuestionMarks\" <> 'NaN'::numeric");
+                            t.HasCheckConstraint("CK_Examinations_Marks", "\"TotalMarks\" >= 0 AND \"TotalMarks\" <> 'NaN'::numeric\r\nAND \"PassingMarks\" BETWEEN 0 AND \"TotalMarks\"\r\nAND \"UnansweredQuestionMarks\" <> 'NaN'::numeric");
 
-                            t.HasCheckConstraint("CK_Examinations_Publication", "(\"PublicationStatus\" = 0 AND \"PublishedAtUtc\" IS NULL)\nOR (\"PublicationStatus\" = 1 AND \"PublishedAtUtc\" IS NOT NULL AND \"PublishedAtUtc\" >= \"CreatedAtUtc\")");
+                            t.HasCheckConstraint("CK_Examinations_Publication", "(\"PublicationStatus\" = 0 AND \"PublishedAtUtc\" IS NULL)\r\nOR (\"PublicationStatus\" = 1 AND \"PublishedAtUtc\" IS NOT NULL AND \"PublishedAtUtc\" >= \"CreatedAtUtc\")");
 
                             t.HasCheckConstraint("CK_Examinations_Schedule", "\"EndsAtUtc\" > \"StartsAtUtc\" AND (\"DurationMinutes\" IS NULL OR \"DurationMinutes\" > 0)");
 
@@ -426,12 +426,35 @@ namespace backend.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("NormalizedName")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(btrim(\"Name\"))", true);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
 
                     b.ToTable("Subjects", null, t =>
                         {
                             t.HasCheckConstraint("CK_Subjects_Name", "btrim(\"Name\") <> ''");
                         });
+                });
+
+            modelBuilder.Entity("ExamSphere.Models.SubjectExaminer", b =>
+                {
+                    b.Property<long>("SubjectId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ExaminerId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("SubjectId", "ExaminerId");
+
+                    b.HasIndex("ExaminerId");
+
+                    b.ToTable("SubjectExaminers", (string)null);
                 });
 
             modelBuilder.Entity("ExamSphere.Models.User", b =>
@@ -469,8 +492,14 @@ namespace backend.Migrations
                         .HasColumnType("character varying(254)")
                         .HasComputedColumnSql("lower(btrim(\"Email\"))", true);
 
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
                     b.Property<int>("Role")
                         .HasColumnType("integer");
+
+                    b.Property<Guid>("SecurityVersion")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -625,6 +654,21 @@ namespace backend.Migrations
                     b.Navigation("ExamQuestion");
 
                     b.Navigation("SelectedOption");
+                });
+
+            modelBuilder.Entity("ExamSphere.Models.SubjectExaminer", b =>
+                {
+                    b.HasOne("ExamSphere.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ExaminerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ExamSphere.Models.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ExamSphere.Models.ExamAssignment", b =>

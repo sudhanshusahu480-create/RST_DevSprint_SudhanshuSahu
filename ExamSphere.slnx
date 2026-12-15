@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExamSphere.Tests/ExamSphere.Tests.csproj" />
+  </Folder>
+  <Project Path="backend/backend.csproj" />
+</Solution>

@@ -2,6 +2,8 @@ namespace ExamSphere.Models;
 
 public sealed class User
 {
+    public string? PasswordHash { get; set; }
+    public Guid SecurityVersion { get; set; } = Guid.NewGuid();
     public long Id { get; set; }
     public required string Email { get; set; }
     public string NormalizedEmail { get; private set; } = null!;

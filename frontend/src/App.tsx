@@ -1,34 +1,33 @@
-import { useEffect, useState } from "react";
-import "./App.css";
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import AuthProvider from './contexts/AuthProvider'
+import { useAuth } from './contexts/Auth'
+import AppLayout, { ProfilePage, ProtectedRoute } from './components/layout/AppLayout'
+import Login from './pages/auth/Login'
+import UsersPage from './pages/admin/UsersPage'
+import SubjectsPage from './pages/catalog/SubjectsPage'
+import QuestionsPage from './pages/catalog/QuestionsPage'
 
-function App() {
-  const [status, setStatus] = useState("Connecting...");
-  const [serverTime, setServerTime] = useState("");
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/api/health`)
-      .then((res) => {
-        if (!res.ok) throw new Error("API unavailable");
-        return res.json();
-      })
-      .then((data) => {
-        setStatus("Connected");
-        setServerTime(data.timestamp);
-      })
-      .catch(() => setStatus("Disconnected"));
-  }, []);
-
-  return (
-    <main>
-      <h1>ExamSphere</h1>
-      <p>Online Examination & Monitoring System</p>
-      <h2>System Status</h2>
-      <p>Frontend: Running</p>
-      <p>Backend: {status}</p>
-      <p>Database: Pending</p>
-      <p>Server Time: {serverTime}</p>
-    </main>
-  );
+function AppRoutes() {
+  const { user } = useAuth()
+  const home = user?.role === 'Administrator' ? '/admin/users' : '/profile'
+  return <Routes>
+    <Route path="/login" element={user ? <Navigate to={home} replace /> : <Login />} />
+    <Route element={<ProtectedRoute />}>
+      <Route element={<AppLayout />}>
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route element={<ProtectedRoute roles={['Administrator', 'Examiner']} />}>
+          <Route path="/subjects" element={<SubjectsPage />} />
+          <Route path="/questions" element={<QuestionsPage />} />
+        </Route>
+        <Route element={<ProtectedRoute role="Administrator" />}>
+          <Route path="/admin/users" element={<UsersPage />} />
+        </Route>
+      </Route>
+    </Route>
+    <Route path="*" element={<Navigate to={user ? home : '/login'} replace />} />
+  </Routes>
 }
 
-export default App;
+export default function App() {
+  return <BrowserRouter><AuthProvider><AppRoutes /></AuthProvider></BrowserRouter>
+}

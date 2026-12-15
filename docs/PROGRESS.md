@@ -1,7 +1,7 @@
 # ExamSphere - Project Progress
 
 ## Current Checkpoint
-Phase 3 completed on 15 December 2026. Waiting for participant approval before Phase 4.
+Phase 5 implemented on 15 December 2026. Awaiting owner review before Phase 6.
 
 ## Completed
 - Phase 0: Development environment setup
@@ -20,9 +20,12 @@ Phase 3 completed on 15 December 2026. Waiting for participant approval before P
 - Database integrity checks, backend and frontend builds, and dependency audits completed
 - UI design specification and database documentation added
 
-## Pending
 - Phase 4: Authentication and user management
+- Role-aware React layout, account directory, session handling and browser regression tests
+
 - Phase 5: Subject and question bank
+
+## Pending
 - Phase 6: Examination management
 - Phase 7: Student examination portal
 - Phase 8: Automatic finalization and results

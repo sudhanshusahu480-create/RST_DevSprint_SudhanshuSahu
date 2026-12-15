@@ -33,8 +33,22 @@ public sealed class SubjectConfiguration : IEntityTypeConfiguration<Subject>
             table.HasCheckConstraint("CK_Subjects_Name", "btrim(\"Name\") <> ''"));
 
         builder.Property(subject => subject.Name).HasMaxLength(120).IsRequired();
+        builder.Property<string>("NormalizedName")
+            .HasComputedColumnSql("lower(btrim(\"Name\"))", stored: true);
+        builder.HasIndex("NormalizedName").IsUnique();
         builder.Property(subject => subject.Description).HasMaxLength(1000);
         builder.Property(subject => subject.CreatedAtUtc).HasDefaultValueSql("now()");
+    }
+}
+
+public sealed class SubjectExaminerConfiguration : IEntityTypeConfiguration<SubjectExaminer>
+{
+    public void Configure(EntityTypeBuilder<SubjectExaminer> builder)
+    {
+        builder.ToTable("SubjectExaminers");
+        builder.HasKey(assignment => new { assignment.SubjectId, assignment.ExaminerId });
+        builder.HasOne<Subject>().WithMany().HasForeignKey(assignment => assignment.SubjectId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<User>().WithMany().HasForeignKey(assignment => assignment.ExaminerId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

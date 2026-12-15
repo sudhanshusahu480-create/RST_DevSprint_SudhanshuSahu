@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ExamSphere.Controllers;
 
+[Microsoft.AspNetCore.Authorization.AllowAnonymous]
 [ApiController]
 [Route("api/health")]
 public class HealthController(AppDbContext dbContext) : ControllerBase

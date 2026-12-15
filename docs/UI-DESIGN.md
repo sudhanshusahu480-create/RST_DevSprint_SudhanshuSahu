@@ -25,4 +25,8 @@ Build a premium educational SaaS dashboard with a clean, modern layout. Use roun
 - Give inputs visible labels, connect field errors to their inputs, and announce asynchronous feedback. Combine color with text or icons for status.
 - Use semantic navigation, a visible focus indicator, logical tab order, and predictable dialog focus. Support zoom and reflow on narrow screens.
 
-This specification guides a later frontend phase.
+## Phase 4 implementation
+
+The shared theme is in frontend/src/styles/theme.css. Inter is bundled locally. The login page pairs a mint illustration panel and a lavender-accented book and graduation cap with an ivory form area. At mobile widths the illustration gives way to a compact brand header. The signed-in shell has a collapsible navigation menu, profile information and a sign-out button. Administrators have a directory with table rows that reflow into labelled account entries. Forms use native dialogs, validation and keyboard controls. Pending, empty, error and success states are included.
+
+The written design specification guided this implementation. The referenced image was unavailable for a visual comparison. Automated checks cover selected widths and keyboard interactions. Full contrast, screen reader and zoom reviews are still needed.

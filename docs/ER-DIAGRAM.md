@@ -6,6 +6,8 @@ erDiagram
     USERS ||--o{ EXAM_ASSIGNMENTS : receives
     SUBJECTS ||--o{ QUESTIONS : groups
     SUBJECTS ||--o{ EXAMINATIONS : categorizes
+    SUBJECTS ||--o{ SUBJECT_EXAMINERS : grants
+    USERS ||--o{ SUBJECT_EXAMINERS : receives
     QUESTIONS ||--o{ QUESTION_OPTIONS : has
     QUESTIONS ||--o{ EXAM_QUESTIONS : appears_in
     EXAMINATIONS ||--o{ EXAM_QUESTIONS : contains
@@ -24,7 +26,7 @@ The table names match PostgreSQL. IDs are `bigint`. An `Id` primary key uses gen
 
 | Table | Keys and fields |
 | --- | --- |
-| `Users` | PK `Id`. `Email` and generated `NormalizedEmail` (254 each), `DisplayName` (150), `Role`, `IsActive` (default true), `CreatedAtUtc`. |
+| `Users` | PK `Id`. `Email` and generated `NormalizedEmail` (254 each), `DisplayName` (150), `Role`, `IsActive` (default true), `CreatedAtUtc`, optional `PasswordHash` (text), `SecurityVersion` (UUID). Legacy accounts without a hash cannot sign in. Changes to role or status through the API replace the UUID. |
 | `Subjects` | PK `Id`. `Name` (120), optional `Description` (1,000), `CreatedAtUtc`. |
 | `Questions` | PK `Id`, FK `SubjectId`. `Prompt` (4,000), `Difficulty`, `DefaultMarks`, `IsFrozen` (default false), `CreatedAtUtc`. |
 | `QuestionOptions` | PK `Id`, alternate key `(QuestionId, Id)`, FK `QuestionId`. `Position` (smallint), `Text` (1,000), `IsCorrect`. |
@@ -57,3 +59,9 @@ The table names match PostgreSQL. IDs are `bigint`. An `Id` primary key uses gen
 | `AttemptStatus` | 0 InProgress, 1 Submitted, 2 AutomaticallySubmitted |
 | `ResultPublicationStatus` | 0 Unpublished, 1 Published |
 | `ExamActivityType` | 1 TabSwitch, 2 WindowBlur, 3 FullscreenExit, 4 Copy, 5 Paste, 6 ContextMenu |
+
+## Phase 5 additions
+
+Subjects gains a generated NormalizedName using PostgreSQL `lower(btrim("Name"))`, with a unique index. SubjectExaminers joins Subjects and Users by composite primary key (SubjectId, ExaminerId). Subject deletion cascades only its access grants. The examiner foreign key restricts user deletion. Existing assignments are never inferred from exams.
+
+Deferred triggers on new questions and option writes require four distinct options and one correct option at transaction commit. Existing option-position, one-correct and publication constraints continue to apply. The migration does not rewrite legacy questions. They are checked when their options are changed.

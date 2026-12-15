@@ -15,8 +15,22 @@ React uses HTTP to call ASP.NET Core controllers. The health controller checks P
 
 ## Health and local development
 
-Run `dotnet run --project backend --urls http://localhost:5000` to match `frontend/.env.example`. The launch profile defaults to port 5117 without an explicit URL. Vite uses port 5173. PostgreSQL defaults to port 5432.
+Run `dotnet run --project backend --launch-profile http` to match `frontend/.env.example`. The development API uses port 5000. Vite uses port 5173. PostgreSQL defaults to port 5432.
 
 `GET /api/health` checks PostgreSQL connectivity with a three-second cancellation budget. It returns HTTP 200 with `database: connected` or HTTP 503 with `database: unavailable`. Both responses retain `status`, `application`, and a UTC `timestamp`. The response omits database exception and connection details. Verify migrations separately through EF Core.
 
-Run the database integrity checks with `psql -X -v ON_ERROR_STOP=1 -h localhost -d examsphere -U <local-user> -f backend/Tests/DatabaseIntegrity.sql`. Substitute the local role and use PostgreSQL's password prompt or password file. The fixture transaction rolls back and uses explicit IDs to leave identity sequences alone. See [the database diagram and field reference](ER-DIAGRAM.md).
+Run database checks on the [isolated test database](HOW-TO-RUN.md). See [the database diagram and field reference](ER-DIAGRAM.md).
+
+## Phase 4 application boundary
+
+The application remains one deployable backend. AuthController and UsersController receive explicit request types. Data annotations validate inputs. JSON binding rejects unknown fields. IAuthService and IUserService define the workflows. Their implementations use the scoped DbContext directly. The API returns response DTOs so the password hash and internal version cannot be serialized as user data.
+
+The JWT handler validates tokens and checks the active database account on each authenticated request. The ManageUsers policy requires Administrator. The React auth provider keeps the access token in memory and schedules expiry. The typed client sends bearer headers, handles error responses and cancels obsolete directory searches. Student and examiner accounts share the profile page. The administrator landing route is /admin/users.
+
+An application-level transaction lock in PostgreSQL coordinates role and activation changes across API instances. Each writer acquires the lock before reading the current administrator count. PostgreSQL releases it on commit or rollback. The database unique email index handles concurrent duplicate creation. The API translates conflicts into HTTP 409. See [security](SECURITY.md) for trust boundaries and tradeoffs.
+
+## Phase 5 catalog
+
+SubjectsController and QuestionsController use the scoped QuestionBankService and project explicit DTOs. The service filters by assigned subjects before querying examiner-visible questions. The catalog and account services use the same transaction lock for writes so grants and account role changes have a consistent order. Question changes also lock their row before checking the published flag, coordinating with Phase 3 publication.
+
+An immediate filtered index permits at most one correct option. Editing clears the previous correct flag before writing the replacement in the same transaction. Deferred constraint triggers verify the final set at commit. A failed write rolls back the question and all option changes together. The database also enforces subject-name uniqueness using a generated normalized value. Subject deletes rely on foreign keys to preserve referenced questions and exams.
